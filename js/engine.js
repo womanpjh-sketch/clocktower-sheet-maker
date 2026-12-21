@@ -171,10 +171,12 @@ export async function buildPptx(opts) {
     }
     xml = editShape(xml, G.band[t], e => setExt(setOff(e, s.bx, s.y), 343379, s.h)
       .replace(/<a:srgbClr val="[0-9A-Fa-f]{6}"\/>/, `<a:srgbClr val="${opts.band}"/>`));
-    if (s.vline) xml = editShape(xml, G.vline[t], e => setExt(setOff(e, 3955248, s.y + 40000), 0, s.h - 80000));
+    if (s.vline) xml = editShape(xml, G.vline[t], e => setExt(setOff(e, 3955248, s.y + 40000), 0, s.h - 80000)
+      .replace(/<a:srgbClr val="2E080A"\/>/g, `<a:srgbClr val="${opts.vline || '2E080A'}"/>`));
     else xml = removeShape(xml, G.vline[t]);
     if (G.hline[t]) {
-      if (s.hline) xml = editShape(xml, G.hline[t], e => setExt(setOff(e, s.lx, s.y), 7674211 - (s.lx - 171690), 0));
+      if (s.hline) xml = editShape(xml, G.hline[t], e => setExt(setOff(e, s.lx, s.y), 7674211 - (s.lx - 171690), 0)
+        .replace(/<a:srgbClr val="795A37"\/>/g, `<a:srgbClr val="${opts.hline || '795A37'}"/>`));
       else xml = removeShape(xml, G.hline[t]);
     }
   }

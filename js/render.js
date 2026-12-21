@@ -1,7 +1,7 @@
 // Draws the sheet on a canvas the way the PPTX lays it out: used for the live
 // preview and for the PDF download. Text comes from each character's slide XML.
 
-import { marks } from './engine.js?v=202612211653';
+import { marks } from './engine.js?v=202612211701';
 
 const NS_A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const NS_P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
@@ -218,16 +218,17 @@ export function renderSheet(g, k, d) {
     for (const c of chars) { g.fillText(c, cx, 0); cx += g.measureText(c).width + sp; }
     g.restore();
     if (s.hline) {   // brown rule with a diamond head between sections
-      g.strokeStyle = '#795A37'; g.lineWidth = Math.max(0.5, X(9525));
+      g.strokeStyle = '#' + (d.hline || '795A37'); g.lineWidth = Math.max(0.5, X(9525));
       g.beginPath(); g.moveTo(X(s.lx), X(s.y)); g.lineTo(X(171690 + 7674211), X(s.y)); g.stroke();
-      const r = X(40000); g.fillStyle = '#795A37';
+      const r = X(40000); g.fillStyle = '#' + (d.hline || '795A37');
       g.beginPath(); g.moveTo(X(s.lx) - r, X(s.y)); g.lineTo(X(s.lx), X(s.y) - r / 1.6); g.lineTo(X(s.lx) + r, X(s.y)); g.lineTo(X(s.lx), X(s.y) + r / 1.6); g.fill();
     }
     if (!s.vline) return;
     const y0 = X(s.y + 40000), y1 = X(s.y + s.h - 40000);
     const gr = g.createLinearGradient(0, y0, 0, y1);
-    gr.addColorStop(0, 'rgba(46,8,10,0)'); gr.addColorStop(0.16, 'rgba(46,8,10,1)');
-    gr.addColorStop(0.85, 'rgba(46,8,10,1)'); gr.addColorStop(1, 'rgba(46,8,10,0)');
+    const vc = d.vline || '2E080A', rgb = [0, 2, 4].map(i => parseInt(vc.slice(i, i + 2), 16)).join(',');
+    gr.addColorStop(0, `rgba(${rgb},0)`); gr.addColorStop(0.16, `rgba(${rgb},1)`);
+    gr.addColorStop(0.85, `rgba(${rgb},1)`); gr.addColorStop(1, `rgba(${rgb},0)`);
     g.strokeStyle = gr; g.lineWidth = Math.max(0.5, X(9525));
     g.beginPath(); g.moveTo(X(3955248), y0); g.lineTo(X(3955248), y1); g.stroke();
   });

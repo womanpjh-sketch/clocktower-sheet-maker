@@ -1,6 +1,6 @@
-import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211653';
-import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211653';
-import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211653';
+import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211701';
+import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211701';
+import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211701';
 
 const $ = id => document.getElementById(id);
 const SIGS = {
@@ -15,7 +15,8 @@ const S = {
   chars: [], index: null, list: [],   // list: [{c, col, order, fuzzy}]
   title: null, poster: null, sig: null,
   teller: '', tone: 'auto', marks: [], markList: [], markIndex: new Map(),
-  header: { color: 'FFFFFF', alpha: 41 }, sigScale: 1, markScale: 1, titleDy: 0, sigDy: 0, layout: 'default', band: '352B53', swatches: [],
+  header: { color: 'FFFFFF', alpha: 41 }, sigScale: 1, markScale: 1, titleDy: 0, sigDy: 0, layout: 'default',
+  hline: '795A37', vline: '2E080A', lineRec: [], band: '352B53', swatches: [],
 };
 const imgCache = new Map();
 
@@ -49,7 +50,7 @@ async function boot() {
       .map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</optgroup>`).join('');
   renderMarks();
   $('allChars').innerHTML = S.chars.map(c => `<option value="${esc(c.ko)} (${esc(c.en)})"></option>`).join('');
-  renderTeams(); renderSwatches(); check();
+  renderTeams(); renderSwatches(); renderLineFields(); check();
   try { await loadTemplateImages(); } catch (e) { console.error(e); }
   renderMarks();
 }
@@ -216,8 +217,9 @@ async function onPoster(file) {
   cv.getContext('2d').drawImage(img, sx, sy, w, h, 0, 0, cv.width, cv.height);
   S.poster = { cv, data: await bytes(await toBlob(cv)) };
   S.swatches = bandColors(cv);
+  S.lineRec = bandColors(cv, 0.42);
   S.band = S.swatches[0] || '352B53';
-  renderSwatches();
+  renderSwatches(); renderLineFields();
   const dz = $('dropPoster'); dz.classList.add('done'); showThumb(dz, img.src);
   await pickSig(); draw(); check();
 }
@@ -227,7 +229,7 @@ function showThumb(dz, src) {
   im.src = src;
 }
 // dark, saturated colours that cover the most of the poster
-function bandColors(cv) {
+function bandColors(cv, maxL = 0.3) {
   const s = document.createElement('canvas'); s.width = 90; s.height = Math.round(90 / A4);
   const g = s.getContext('2d'); g.drawImage(cv, 0, 0, s.width, s.height);
   const d = g.getImageData(0, 0, s.width, s.height).data, bins = new Map();
@@ -246,7 +248,7 @@ function bandColors(cv) {
   return [...bins.values()].filter(e => e.n > 20).sort((a, b) => b.w - a.w).slice(0, 5)
     .map(e => {   // darken toward the template's depth so white labels stay readable
       let r = e.r / e.w, g = e.g / e.w, b = e.b / e.w;
-      const L = (Math.max(r, g, b) + Math.min(r, g, b)) / 2 / 255, k = L > 0.3 ? 0.3 / L : 1;
+      const L = (Math.max(r, g, b) + Math.min(r, g, b)) / 2 / 255, k = L > maxL ? maxL / L : 1;
       return (hex(r * k) + hex(g * k) + hex(b * k)).toUpperCase();
     });
 }
@@ -257,6 +259,18 @@ function renderSwatches() {
   $('band').value = '#' + S.band.toLowerCase();
   $('bandDot').style.background = '#' + S.band;
   if (document.activeElement !== $('bandHex')) $('bandHex').value = '#' + S.band;
+}
+// divider colours: the template colour always comes first, then poster picks, then a free picker
+const LINE_DEF = { hline: '795A37', vline: '2E080A' };
+function renderLineFields() {
+  for (const k of ['hline', 'vline']) {
+    const recs = [LINE_DEF[k], ...S.lineRec.filter(c => c !== LINE_DEF[k])].slice(0, 6);
+    $(k + 'Sw').innerHTML = recs.map((c, i) =>
+      `<button type="button" style="background:#${c}" data-k="${k}" data-c="${c}" aria-label="${i ? '추천 색' : '기본 색'} #${c}" aria-pressed="${c === S[k]}"></button>`).join('');
+    $(k + 'Dot').style.background = '#' + S[k];
+    $(k + 'Pick').value = '#' + S[k].toLowerCase();
+    if (document.activeElement !== $(k + 'Hex')) $(k + 'Hex').value = '#' + S[k];
+  }
 }
 async function setTeller(t) {
   S.teller = t;
@@ -305,7 +319,7 @@ function sheetData() {
     L: layout(toCols(S.list), S.layout), band: S.band, poster: S.poster?.cv,
     title: S.title, sig: S.sig, icon: n => icons.get(n), ...tplImgs,
     marks: S.marks.map(id => markInfo(id)).filter(Boolean),
-    header: S.header, sigScale: S.sigScale, markScale: S.markScale, titleDy: S.titleDy, sigDy: S.sigDy,
+    header: S.header, sigScale: S.sigScale, markScale: S.markScale, titleDy: S.titleDy, sigDy: S.sigDy, hline: S.hline, vline: S.vline,
   };
 }
 let drawQueued = false;
@@ -372,7 +386,7 @@ async function make() {
       JSZip: window.JSZip, template: tpl, cols: toCols(S.list), layout: S.layout,
       icon: async n => new Uint8Array(await (await fetch('data/icons/' + encodeURIComponent(n))).arrayBuffer()),
       bg: S.poster.data, title: S.title, sig: S.sig, band: S.band, marks: await markData(),
-      header: S.header, sigScale: S.sigScale, markScale: S.markScale, titleDy: S.titleDy, sigDy: S.sigDy,
+      header: S.header, sigScale: S.sigScale, markScale: S.markScale, titleDy: S.titleDy, sigDy: S.sigDy, hline: S.hline, vline: S.vline,
     });
     const name = baseName();
     save(data, `${name}_캐릭터 시트.pptx`, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
@@ -403,6 +417,12 @@ async function make() {
   $('teller').addEventListener('change', e => setTeller(e.target.value));
   $('sigTone').addEventListener('change', async e => { S.tone = e.target.value; await pickSig(); draw(); });
   $('swatches').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; S.band = b.dataset.c; renderSwatches(); draw(); });
+  for (const k of ['hline', 'vline']) {
+    $(k + 'Sw').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; S[k] = b.dataset.c; renderLineFields(); draw(); });
+    $(k + 'Pick').addEventListener('input', e => { S[k] = e.target.value.slice(1).toUpperCase(); renderLineFields(); draw(); });
+    $(k + 'Hex').addEventListener('input', e => { const m = e.target.value.trim().match(/^#?([0-9a-f]{6})$/i); if (m) { S[k] = m[1].toUpperCase(); renderLineFields(); draw(); } });
+    $(k + 'Hex').addEventListener('blur', () => { $(k + 'Hex').value = '#' + S[k]; });
+  }
   $('band').addEventListener('input', e => { S.band = e.target.value.slice(1).toUpperCase(); renderSwatches(); draw(); });
   $('bandHex').addEventListener('input', e => {
     const m = e.target.value.trim().match(/^#?([0-9a-f]{6})$/i);
