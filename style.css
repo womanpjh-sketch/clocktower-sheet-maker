@@ -1,3 +1,5 @@
+@font-face{font-family:"SB Aggro";src:url(vendor/fonts/SBAggroB.woff) format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"SB Aggro";src:url(vendor/fonts/SBAggroM.woff) format("woff");font-weight:500;font-display:swap}
 :root{
   --bg:#1d0e10; --panel:#fbf8f6; --ink:#1f1a1b; --muted:#6c6164; --line:#e4dcdc;
   --wine:#7a1d22; --accent:#2f8f83; --good:#0070c0; --evil:#8a1010;
@@ -7,12 +9,14 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 .top{background:linear-gradient(180deg,#3a0f14,#1d0e10);color:#fff;padding:36px 0 28px}
-.top h1{font:700 clamp(30px,5vw,46px)/1.1 "Gowun Batang",serif;margin:0 0 10px}
+.top h1{display:flex;align-items:center;gap:14px;font:700 clamp(28px,5vw,46px)/1.1 "SB Aggro",Pretendard,sans-serif;margin:0 0 12px}
+.logo{flex:none;width:auto;height:clamp(54px,8vw,78px);image-rendering:pixelated}
+.top a{color:#f3c98a}
 .top p{margin:0;color:#e9d9da;max-width:60ch}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:24px;padding:8px 0 32px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.preview{order:-1}}
 .card{background:var(--panel);border-radius:14px;padding:20px;margin-bottom:16px}
-.card h2{display:flex;align-items:center;gap:10px;margin:0 0 12px;font:700 20px/1.2 "Gowun Batang",serif}
+.card h2{display:flex;align-items:center;gap:10px;margin:0 0 12px;font:700 20px/1.2 "SB Aggro",Pretendard,sans-serif}
 .n{display:inline grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--wine);color:#fff;font:700 15px Pretendard,sans-serif}
 .hint{color:var(--muted);font-size:14px;margin:4px 0 12px}
 .status{margin:10px 0 0;font-size:15px}
@@ -66,3 +70,21 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .go{background:#fff}
 .foot{color:#a89396;font-size:13px;padding-bottom:28px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.bandbox{display:flex;flex-wrap:wrap;align-items:center;gap:12px;flex:1}
+.cur{display:flex;align-items:center;gap:8px}
+.dot{width:44px;height:44px;border-radius:10px;border:1px solid #cdbfc0;background:#352b53}
+#bandHex{width:7.5em;flex:none;font-family:ui-monospace,Menlo,monospace;text-transform:uppercase}
+.rec{display:flex;flex-direction:column;gap:4px}
+.rec span{font-size:13px;color:var(--muted)}
+.pick{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px}
+.pick input{width:44px;height:44px}
+.howto{background:#fbf8f6;color:var(--ink);padding:36px 0 40px;margin-top:8px}
+.howto h2{font:700 clamp(24px,4vw,34px)/1.15 "SB Aggro",Pretendard,sans-serif;margin:0 0 20px}
+.how{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.how>li{counter-increment:s;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.how h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font:500 19px/1.2 "SB Aggro",Pretendard,sans-serif}
+.how h3::before{content:counter(s);display:inline grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--wine);color:#fff;font:700 15px Pretendard,sans-serif}
+.how p,.how li li{font-size:15px;margin:6px 0}
+.how ul{padding-left:18px;margin:6px 0}
+.note{margin:20px 0 0;color:var(--muted);font-size:15px;max-width:70ch}
+.foot{padding-top:20px}

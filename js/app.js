@@ -40,7 +40,7 @@ async function boot() {
   S.chars = await r.json();
   S.index = makeIndex(S.chars);
   $('allChars').innerHTML = S.chars.map(c => `<option value="${esc(c.ko)} (${esc(c.en)})"></option>`).join('');
-  renderTeams(); draw(); check();
+  renderTeams(); renderSwatches(); draw(); check();
 }
 
 // ---------- step 1: script ----------
@@ -204,8 +204,11 @@ function bandColors(cv) {
 }
 function renderSwatches() {
   $('swatches').innerHTML = S.swatches.map(c =>
-    `<button type="button" style="background:#${c}" data-c="${c}" aria-label="띠 색 #${c}" aria-pressed="${c === S.band}"></button>`).join('');
+    `<button type="button" style="background:#${c}" data-c="${c}" aria-label="추천 색 #${c}" aria-pressed="${c === S.band}"></button>`).join('');
+  $('recLbl').textContent = S.swatches.length ? '포스터 추천 색' : (S.poster ? '추천할 만한 색을 찾지 못했어요. 직접 골라 주세요' : '포스터를 올리면 어울리는 색을 추천해요');
   $('band').value = '#' + S.band.toLowerCase();
+  $('bandDot').style.background = '#' + S.band;
+  if (document.activeElement !== $('bandHex')) $('bandHex').value = '#' + S.band;
 }
 async function setTeller(t) {
   S.teller = t;
@@ -351,6 +354,11 @@ async function make() {
   $('sigTone').addEventListener('change', async e => { S.tone = e.target.value; await pickSig(); draw(); });
   $('swatches').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; S.band = b.dataset.c; renderSwatches(); draw(); });
   $('band').addEventListener('input', e => { S.band = e.target.value.slice(1).toUpperCase(); renderSwatches(); draw(); });
+  $('bandHex').addEventListener('input', e => {
+    const m = e.target.value.trim().match(/^#?([0-9a-f]{6})$/i);
+    if (m) { S.band = m[1].toUpperCase(); renderSwatches(); draw(); }
+  });
+  $('bandHex').addEventListener('blur', () => { $('bandHex').value = '#' + S.band; });
   $('makeBtn').addEventListener('click', make);
   boot();
 }
