@@ -1,5 +1,5 @@
 // Reads a script (official JSON or PDF text) and finds its characters in the database.
-import { TEAMS } from './engine.js?v=202612211451';
+import { TEAMS } from './engine.js?v=202612211454';
 
 export const normKo = s => s.replace(/[\s·・.,:;'"’‘“”()\[\]\-_/]/g, '');
 export const normEn = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -24,22 +24,24 @@ export function makeIndex(chars) {
 }
 
 // Official script tool JSON: [ {id:"_meta", name, author}, "washerwoman", {id:"chef"}, ... ]
-export function fromJson(text, index) {
+export function fromJson(text, index, markIndex = new Map()) {
   let data = JSON.parse(text);
   if (!Array.isArray(data)) data = data.characters || data.roles || [];
   const found = [], missing = [];
-  let meta = {}, djinn = false;
+  let meta = {}; const marks = new Set();
   for (const e of data) {
     const o = typeof e === 'string' ? { id: e } : e || {};
     if (o.id === '_meta') { meta = o; continue; }
-    if (normEn(String(o.id || '')) === 'djinn' || o.jinxes) { djinn = true; if (normEn(String(o.id || '')) === 'djinn') continue; }
+    if (o.jinxes) marks.add('djinn');
+    const mk = markIndex.get(normEn(String(o.id || ''))) || markIndex.get(normEn(String(o.name || '')));
+    if (mk) { marks.add(mk); continue; }
     const keys = [o.id, o.name].filter(Boolean).flatMap(v => [normEn(String(v)), normKo(String(v))]);
     // some exports prefix ids, e.g. "tb_washerwoman"
     const c = keys.map(k => index.get(k) || index.get(k.replace(/^[a-z]{2,3}(?=[a-z]{3,})/, ''))).find(Boolean);
     if (c) { if (!found.some(f => f.c === c)) found.push({ c, col: null, order: found.length }); }
     else if (o.id || o.name) missing.push(String(o.name || o.id));
   }
-  return { meta: { name: meta.name || '', author: meta.author || '' }, found, missing, djinn };
+  return { meta: { name: meta.name || '', author: meta.author || '' }, found, missing, marks: [...marks] };
 }
 
 /**
@@ -47,9 +49,9 @@ export function fromJson(text, index) {
  * A character name sits alone on its line; the first time a name shows is the
  * character list, later pages (night order) repeat it.
  */
-export function fromPdf(pages, index) {
+export function fromPdf(pages, index, markIndex = new Map()) {
   const found = [], seen = new Set();
-  let title = '', author = '', djinn = false;
+  let title = '', author = ''; const marks = new Set();
   pages.forEach((pg, pi) => {
     const items = pg.items.filter(i => i.str.trim());
     // lines: same baseline, horizontally close
@@ -66,7 +68,9 @@ export function fromPdf(pages, index) {
     }
     for (const ln of lines) {
       const cands = [normKo(ln.str), normEn(ln.str)];
-      if (cands[1] === 'djinn' || cands[0] === '진' || cands[0] === '지니') djinn = true;   // jinx box header
+      if (cands[0] === '진' || cands[0] === '지니') marks.add('djinn');   // Korean jinx box header
+      const mk = markIndex.get(cands[1]) || markIndex.get(cands[0]);    // Fabled / Loric named on the script
+      if (mk) marks.add(mk);
       let c = cands.map(k => k && index.get(k)).find(Boolean);
       let fuzzy = false;
       if (!c && /^[가-힣]{4,9}$/.test(cands[0])) {   // official names that differ by one letter
@@ -93,7 +97,7 @@ export function fromPdf(pages, index) {
   const m = title.match(/^(.*?)\s*(?:\bby|지은이)\s+(.+)$/i);
   return {
     meta: m ? { name: m[1].trim(), author: m[2].trim() } : { name: title, author },
-    found: found.map((e, i) => ({ c: e.c, col: e.col, order: i, fuzzy: e.fuzzy })), missing: [], djinn,
+    found: found.map((e, i) => ({ c: e.c, col: e.col, order: i, fuzzy: e.fuzzy })), missing: [], marks: [...marks],
   };
 }
 

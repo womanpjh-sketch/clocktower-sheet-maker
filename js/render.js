@@ -1,7 +1,7 @@
 // Draws the sheet on a canvas the way the PPTX lays it out: used for the live
 // preview and for the PDF download. Text comes from each character's slide XML.
 
-import { marks } from './engine.js?v=202612211451';
+import { marks } from './engine.js?v=202612211454';
 
 const NS_A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const NS_P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
@@ -197,13 +197,14 @@ export function renderSheet(g, k, d) {
   const hd = d.header || { color: 'FFFFFF', alpha: 41 };
   g.fillStyle = hd.color === '000000' ? `rgba(0,0,0,${hd.alpha / 100})` : `rgba(255,255,255,${hd.alpha / 100})`;
   g.fillRect(X(-6351), 0, X(7566026), X(1356746));
-  const M = marks(d.sig, d.sigScale, d.djinnScale);
+  const ML = d.marks || [];
+  const M = marks(d.sig, d.sigScale, ML, d.markScale);
   g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(X(-66027), X(d.L.top), X(7892717), X(10293193 - d.L.top));
   if (d.title) {
     const b = d.title.box, s = Math.min(5000000 / b.w, 860556 / b.h), w = b.w * s, h = b.h * s;
     g.drawImage(d.title.img, b.x, b.y, b.w, b.h, X(3779837 - w / 2), X(550000 - h / 2), X(w), X(h));
   }
-  if (d.lamp && d.djinn) g.drawImage(d.lamp, X(M.lamp.x), X(M.lamp.y), X(M.lamp.w), X(M.lamp.h));
+  ML.forEach((m, i) => { if (m.img) { const P = M.marks[i]; g.drawImage(m.img, X(P.x), X(P.y), X(P.w), X(P.h)); } });
   if (d.sig) g.drawImage(d.sig.img, X(M.sig.x), X(M.sig.y), X(M.sig.w), X(M.sig.h));
   const LBL = { townsfolk: 'TOWNSFOLK', outsider: 'OUTSIDERS', minion: 'MINIONS', demon: 'DEMONS' };
   d.L.secs.forEach((s, i) => {

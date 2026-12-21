@@ -1,0 +1,177 @@
+[
+{
+"id": "angel",
+"name": "Angel",
+"team": "fabled",
+"w": 320,
+"h": 121
+},
+{
+"id": "buddhist",
+"name": "Buddhist",
+"team": "fabled",
+"w": 320,
+"h": 231
+},
+{
+"id": "deusexfiasco",
+"name": "Deus ex Fiasco",
+"team": "fabled",
+"w": 258,
+"h": 320
+},
+{
+"id": "djinn",
+"name": "Djinn",
+"team": "fabled",
+"w": 320,
+"h": 242
+},
+{
+"id": "doomsayer",
+"name": "Doomsayer",
+"team": "fabled",
+"w": 231,
+"h": 320
+},
+{
+"id": "duchess",
+"name": "Duchess",
+"team": "fabled",
+"w": 320,
+"h": 225
+},
+{
+"id": "ferryman",
+"name": "Ferryman",
+"team": "fabled",
+"w": 258,
+"h": 320
+},
+{
+"id": "fibbin",
+"name": "Fibbin",
+"team": "fabled",
+"w": 320,
+"h": 243
+},
+{
+"id": "fiddler",
+"name": "Fiddler",
+"team": "fabled",
+"w": 320,
+"h": 301
+},
+{
+"id": "hellslibrarian",
+"name": "Hell's Librarian",
+"team": "fabled",
+"w": 320,
+"h": 285
+},
+{
+"id": "revolutionary",
+"name": "Revolutionary",
+"team": "fabled",
+"w": 211,
+"h": 320
+},
+{
+"id": "sentinel",
+"name": "Sentinel",
+"team": "fabled",
+"w": 320,
+"h": 257
+},
+{
+"id": "spiritofivory",
+"name": "Spirit of Ivory",
+"team": "fabled",
+"w": 319,
+"h": 320
+},
+{
+"id": "toymaker",
+"name": "Toymaker",
+"team": "fabled",
+"w": 292,
+"h": 320
+},
+{
+"id": "bigwig",
+"name": "Big Wig",
+"team": "loric",
+"w": 222,
+"h": 320
+},
+{
+"id": "bootlegger",
+"name": "Bootlegger",
+"team": "loric",
+"w": 320,
+"h": 299
+},
+{
+"id": "gardener",
+"name": "Gardener",
+"team": "loric",
+"w": 320,
+"h": 278
+},
+{
+"id": "godofug",
+"name": "God of Ug",
+"team": "loric",
+"w": 309,
+"h": 320
+},
+{
+"id": "hindu",
+"name": "Hindu",
+"team": "loric",
+"w": 320,
+"h": 297
+},
+{
+"id": "knaves",
+"name": "Knaves",
+"team": "loric",
+"w": 246,
+"h": 320
+},
+{
+"id": "pope",
+"name": "Pope",
+"team": "loric",
+"w": 320,
+"h": 317
+},
+{
+"id": "stormcatcher",
+"name": "Storm Catcher",
+"team": "loric",
+"w": 320,
+"h": 173
+},
+{
+"id": "tor",
+"name": "Tor",
+"team": "loric",
+"w": 234,
+"h": 320
+},
+{
+"id": "ventriloquist",
+"name": "Ventriloquist",
+"team": "loric",
+"w": 225,
+"h": 320
+},
+{
+"id": "zenomancer",
+"name": "Zenomancer",
+"team": "loric",
+"w": 260,
+"h": 320
+}
+]

@@ -1,6 +1,6 @@
-import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211451';
-import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211451';
-import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211451';
+import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211454';
+import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211454';
+import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211454';
 
 const $ = id => document.getElementById(id);
 const SIGS = {
@@ -14,8 +14,8 @@ const EMU = 595 / 7559675;            // preview scale
 const S = {
   chars: [], index: null, list: [],   // list: [{c, col, order, fuzzy}]
   title: null, poster: null, sig: null,
-  teller: '', tone: 'auto', djinn: false,
-  header: { color: 'FFFFFF', alpha: 41 }, sigScale: 1, djinnScale: 1, band: '352B53', swatches: [],
+  teller: '', tone: 'auto', marks: [], markList: [], markIndex: new Map(),
+  header: { color: 'FFFFFF', alpha: 41 }, sigScale: 1, markScale: 1, band: '352B53', swatches: [],
 };
 const imgCache = new Map();
 
@@ -41,10 +41,17 @@ async function boot() {
   const r = await fetch('data/chars.json');
   S.chars = await r.json();
   S.index = makeIndex(S.chars);
+  S.markList = await (await fetch('data/marks.json')).json();
+  for (const m of S.markList) { S.markIndex.set(m.id, m.id); S.markIndex.set(normEn(m.name), m.id); }
+  S.markIndex.set('지니', 'djinn');
+  $('markAdd').innerHTML = '<option value="">+ 마크 추가</option>' +
+    ['fabled', 'loric'].map(t => `<optgroup label="${t === 'fabled' ? 'Fabled' : 'Loric'}">${S.markList.filter(m => m.team === t)
+      .map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</optgroup>`).join('');
+  renderMarks();
   $('allChars').innerHTML = S.chars.map(c => `<option value="${esc(c.ko)} (${esc(c.en)})"></option>`).join('');
   renderTeams(); renderSwatches(); check();
   try { await loadTemplateImages(); } catch (e) { console.error(e); }
-  draw();
+  renderMarks();
 }
 
 // ---------- step 1: script ----------
@@ -75,13 +82,13 @@ async function onScript(file) {
   try {
     let r;
     if (/\.json$/i.test(file.name) || file.type.includes('json')) {
-      r = fromJson(await file.text(), S.index);
+      r = fromJson(await file.text(), S.index, S.markIndex);
       autoCols(r.found);
     } else {
-      r = fromPdf(await readPdf(new Uint8Array(await file.arrayBuffer())), S.index);
+      r = fromPdf(await readPdf(new Uint8Array(await file.arrayBuffer())), S.index, S.markIndex);
     }
     S.list = r.found;
-    S.djinn = !!r.djinn; $('djinn').checked = S.djinn; $('djinnSizeField').hidden = !S.djinn;
+    S.marks = r.marks || []; renderMarks();
     const counts = TEAMS.map(t => S.list.filter(e => e.c.team === t).length);
     const name = r.meta.name || file.name.replace(/\.[^.]+$/, '');
     $('fileName').value = name;
@@ -95,6 +102,37 @@ async function onScript(file) {
     setStatus(st, '파일을 읽지 못했어요. 공식 스크립트 툴의 JSON이나 스크립트 PDF인지 확인해 주세요.', true);
   }
   renderTeams(); draw(); check();
+}
+
+// ---------- top-right marks (Djinn and other Fabled / Loric) ----------
+const markImgs = new Map();
+function markSrc(id) { return id === 'djinn' ? null : `data/marks/${id}.png`; }
+function markInfo(id) {
+  const m = S.markList.find(x => x.id === id); if (!m) return null;
+  if (id === 'djinn') { const im = tplImgs.lamp; return im && { id, name: m.name, img: im, w: im.naturalWidth, h: im.naturalHeight, pad: true }; }
+  const im = markImgs.get(id);
+  if (!im) { loadImg(markSrc(id)).then(i => { markImgs.set(id, i); draw(); }).catch(() => {}); return null; }
+  return { id, name: m.name, img: im, w: im.naturalWidth, h: im.naturalHeight };
+}
+async function markData() {
+  const out = [];
+  for (const id of S.marks) {
+    const m = S.markList.find(x => x.id === id); if (!m) continue;
+    if (id === 'djinn') { const im = tplImgs.lamp; out.push({ name: m.name, w: im.naturalWidth, h: im.naturalHeight, pad: true }); continue; }
+    const im = markImgs.get(id) || await loadImg(markSrc(id));
+    out.push({ name: m.name, w: im.naturalWidth, h: im.naturalHeight,
+      data: new Uint8Array(await (await fetch(markSrc(id))).arrayBuffer()) });
+  }
+  return out;
+}
+function renderMarks() {
+  $('markChips').innerHTML = S.marks.map(id => {
+    const m = S.markList.find(x => x.id === id); if (!m) return '';
+    const src = id === 'djinn' ? (tplImgs.lamp?.src || '') : markSrc(id);
+    return `<span class="mchip"><img src="${esc(src)}" alt=""><span>${esc(m.name)}</span><button type="button" data-m="${esc(id)}" aria-label="${esc(m.name)} 빼기">×</button></span>`;
+  }).join('') || '<span class="hint">없음</span>';
+  $('markSizeField').hidden = !S.marks.length;
+  draw();
 }
 
 // ---------- step 2: characters ----------
@@ -260,8 +298,9 @@ async function loadTemplateImages() {
 function sheetData() {
   return {
     L: layout(toCols(S.list)), band: S.band, poster: S.poster?.cv,
-    title: S.title, sig: S.sig, icon: n => icons.get(n), ...tplImgs, djinn: S.djinn,
-    header: S.header, sigScale: S.sigScale, djinnScale: S.djinnScale,
+    title: S.title, sig: S.sig, icon: n => icons.get(n), ...tplImgs,
+    marks: S.marks.map(id => markInfo(id)).filter(Boolean),
+    header: S.header, sigScale: S.sigScale, markScale: S.markScale,
   };
 }
 let drawQueued = false;
@@ -323,8 +362,8 @@ async function make() {
     const { data, warnings } = await buildPptx({
       JSZip: window.JSZip, template: tpl, cols: toCols(S.list),
       icon: async n => new Uint8Array(await (await fetch('data/icons/' + encodeURIComponent(n))).arrayBuffer()),
-      bg: S.poster.data, title: S.title, sig: S.sig, band: S.band, djinn: S.djinn,
-      header: S.header, sigScale: S.sigScale, djinnScale: S.djinnScale,
+      bg: S.poster.data, title: S.title, sig: S.sig, band: S.band, marks: await markData(),
+      header: S.header, sigScale: S.sigScale, markScale: S.markScale,
     });
     const name = baseName();
     save(data, `${name}_캐릭터 시트.pptx`, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
@@ -361,12 +400,13 @@ async function make() {
     if (m) { S.band = m[1].toUpperCase(); renderSwatches(); draw(); }
   });
   $('bandHex').addEventListener('blur', () => { $('bandHex').value = '#' + S.band; });
-  $('djinn').addEventListener('change', e => { S.djinn = e.target.checked; $('djinnSizeField').hidden = !S.djinn; draw(); });
+  $('markAdd').addEventListener('change', e => { const v = e.target.value; e.target.value = ''; if (v && !S.marks.includes(v)) { S.marks.push(v); renderMarks(); } });
+  $('markChips').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; S.marks = S.marks.filter(x => x !== b.dataset.m); renderMarks(); });
   $('hdColor').addEventListener('change', e => { S.header.color = e.target.value; draw(); });
   const slider = (id, out, fn) => { const f = () => { $(out).textContent = $(id).value + '%'; fn(+$(id).value); draw(); }; $(id).addEventListener('input', f); f(); };
   slider('hdAlpha', 'hdAlphaV', v => { S.header.alpha = v; });
   slider('sigSize', 'sigSizeV', v => { S.sigScale = v / 100; });
-  slider('djinnSize', 'djinnSizeV', v => { S.djinnScale = v / 100; });
+  slider('markSize', 'markSizeV', v => { S.markScale = v / 100; });
   $('makeBtn').addEventListener('click', make);
   $('pdfBtn').addEventListener('click', makePdf);
   boot();

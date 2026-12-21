@@ -6,7 +6,7 @@
 <title>시계탑 캐릭터 시트 만들기</title>
 <meta name="description" content="블러드 온 더 클락타워 스크립트(PDF·JSON)를 올리면 캐릭터 시트 PPTX를 만들어 주는 도구">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=202612211451">
+<link rel="stylesheet" href="style.css?v=202612211454">
 </head>
 <body>
 <header class="top">
@@ -92,13 +92,14 @@
           </div>
         </div>
         <div class="field">
-          <span class="lbl">지니 마크</span>
-          <label class="check"><input type="checkbox" id="djinn"><span>오른쪽 위에 지니(Djinn) 램프 마크 넣기</span></label>
-          <p class="hint full">스크립트 PDF에 지니(진) 규칙 칸이 있으면 자동으로 켜져요.</p>
+          <span class="lbl">오른쪽 위 마크</span>
+          <div class="marks"><div id="markChips" class="mchips"></div>
+            <select id="markAdd" aria-label="마크 추가"></select></div>
+          <p class="hint full">스크립트에 지니(Djinn) 규칙이나 다른 Fabled·Loric 캐릭터가 있으면 자동으로 들어가요. 직접 넣거나 뺄 수도 있어요.</p>
         </div>
-        <div class="field" id="djinnSizeField" hidden>
-          <label class="lbl" for="djinnSize">지니 크기</label>
-          <div class="range"><input type="range" id="djinnSize" min="50" max="200" step="5" value="100"><output id="djinnSizeV">100%</output></div>
+        <div class="field" id="markSizeField" hidden>
+          <label class="lbl" for="markSize">마크 크기</label>
+          <div class="range"><input type="range" id="markSize" min="50" max="200" step="5" value="100"><output id="markSizeV">100%</output></div>
         </div>
         <div class="field">
           <label class="lbl" for="fileName">파일 이름</label>
@@ -149,7 +150,7 @@
           <li><b>배경 포스터</b>: A4 세로 비율이 아니면 가운데를 기준으로 잘라서 써요. 늘이거나 찌그러뜨리지 않아요.</li>
           <li><b>제목 배경</b>: 제목 뒤에 까는 반투명 띠를 흰색 또는 검은색으로 고르고, 진하기(0~100%)를 조절해요. 포스터가 밝으면 검은색, 어두우면 흰색이 제목을 살리기 좋아요.</li>
           <li><b>텔러</b>: 쌉티, 졔졔, 에도드 중에서 고르면 그 텔러의 서명이 오른쪽 위에 들어가요. 흰색과 검은색 서명이 있는 텔러는 포스터 밝기를 보고 잘 보이는 쪽을 자동으로 골라요. 직접 바꿀 수도 있어요. <b>서명 크기</b>로 50~200% 사이에서 키우거나 줄여요.</li>
-          <li><b>지니 마크</b>: 스크립트에 지니(진) 규칙이 있을 때만 오른쪽 위에 램프 마크가 들어가요. PDF에 지니 칸이 있으면 자동으로 켜지고, JSON은 직접 켜 주세요. 켜면 <b>지니 크기</b>도 조절할 수 있어요.</li>
+          <li><b>오른쪽 위 마크</b>: 스크립트에 지니(Djinn) 규칙이나 다른 Fabled·Loric 캐릭터(예: Bootlegger, Sentinel)가 있을 때만 오른쪽 위에 그 마크가 들어가요. 여러 개면 오른쪽부터 나란히 놓여요. 자동으로 못 찾았으면 <b>+ 마크 추가</b>로 넣고, <b>×</b>로 뺄 수 있어요. <b>마크 크기</b>로 크기를 조절해요.</li>
           <li><b>유형 띠 색</b>: 포스터를 올리면 포스터에서 뽑은 추천 색이 옆에 떠요. 눌러서 고르거나, 색 코드를 직접 입력하거나, <b>직접 고르기</b>로 아무 색이나 정할 수 있어요.</li>
         </ul></li>
       <li><h3>미리보기로 배치 확인하기</h3>
@@ -163,7 +164,7 @@
 </section>
 <footer class="wrap foot">캐릭터 문구와 아이콘은 「캐릭터 정리」 자료를 그대로 씁니다. Blood on the Clocktower © The Pandemonium Institute.</footer>
 
-<script src="vendor/jszip.min.js?v=202612211451"></script>
-<script type="module" src="js/app.js?v=202612211451"></script>
+<script src="vendor/jszip.min.js?v=202612211454"></script>
+<script type="module" src="js/app.js?v=202612211454"></script>
 </body>
 </html>

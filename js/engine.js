@@ -98,15 +98,23 @@ const setOff = (s, x, y) => s.replace(/<a:off x="-?\d+" y="-?\d+"\/>/, `<a:off x
 const setExt = (s, cx, cy) => s.replace(/<a:ext cx="\d+" cy="\d+"\/>/, `<a:ext cx="${int(cx)}" cy="${int(cy)}"/>`);
 const removeShape = (xml, id) => editShape(xml, id, () => '');
 
-// where the signature and the djinn lamp go, at a size factor (1 = as on the reference sheets)
-export function marks(sig, sigScale = 1, djinnScale = 1) {
-  const out = {};
+// Where the signature and the top-right marks (Djinn lamp, other Fabled/Loric) go.
+// marks: [{w, h, pad}] in order from the right edge; scale 1 = the Djinn lamp of the reference sheets.
+export function marks(sig, sigScale = 1, list = [], markScale = 1) {
+  const out = { marks: [] };
   if (sig) {
     const [w, h] = fit(sig.w, sig.h, G.sig.maxW * sigScale, G.sig.maxH * sigScale);
     out.sig = { x: int(G.sig.right - w), y: int(G.sig.cy - h / 2), w: int(w), h: int(h) };
   }
-  const L = int(631369 * djinnScale);
-  out.lamp = { x: 7597992 - L, y: int(202114 - L / 2), w: L, h: L };
+  const L = 631369 * markScale;      // the lamp's box; icons without padding use 80% of it
+  let right = 7597992;
+  for (const m of list) {
+    const box = L * (m.pad ? 1 : 0.8);
+    const [w, h] = fit(m.w, m.h, box, box);
+    const cx = right - L / 2;
+    out.marks.push({ x: int(cx - w / 2), y: int(202114 - h / 2), w: int(w), h: int(h) });
+    right -= L * 0.92;
+  }
   return out;
 }
 
@@ -163,7 +171,8 @@ export async function buildPptx(opts) {
     zip.file('ppt/media/image5.png', T.data);
   }
   // signature
-  const M = marks(opts.sig, opts.sigScale, opts.djinnScale);
+  const ML = opts.marks || [];
+  const M = marks(opts.sig, opts.sigScale, ML, opts.markScale);
   if (opts.sig) {
     const S = opts.sig, { x, y, w, h } = M.sig;
     xml = editShape(xml, G.sig.id, e => setExt(setOff(e, x, y), w, h)
@@ -173,8 +182,23 @@ export async function buildPptx(opts) {
     xml = removeShape(xml, G.sig.id);
   }
   if (opts.bg) zip.file('ppt/media/image1.png', opts.bg);
-  if (!opts.djinn) xml = removeShape(xml, G.djinn);   // the lamp mark: only for scripts with jinxes
-  else xml = editShape(xml, G.djinn, e => setExt(setOff(e, M.lamp.x, M.lamp.y), M.lamp.w, M.lamp.h));
+  // top-right marks: only those the script has (Djinn lamp from the template, other Fabled/Loric icons)
+  const r0 = shapeById(xml, G.djinn), lampXml = xml.slice(r0[0], r0[1]);
+  xml = removeShape(xml, G.djinn);
+  let markXml = '';
+  ML.forEach((m, i) => {
+    let rid = 'rId6';                 // image4.png, the lamp
+    if (m.data) {
+      rid = `rId${280 + i}`;
+      zip.file(`ppt/media/mark_${i + 1}.png`, m.data);
+      rels = rels.replace('</Relationships>',
+        `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/mark_${i + 1}.png"/></Relationships>`);
+    }
+    const P = M.marks[i];
+    markXml += setExt(setOff(lampXml, P.x, P.y), P.w, P.h).replace(/r:embed="[^"]+"/, `r:embed="${rid}"`)
+      .replace(/<p:cNvPr id="\d+" name="[^"]*"/, `<p:cNvPr id="${3900 + i}" name="${m.name || 'mark'}"`)
+      .replace(/<a:extLst>.*?<\/a:extLst><\/p:cNvPr>/, '</p:cNvPr>');
+  });
   // title backdrop: white or black, opacity in %
   if (opts.header) {
     const a = int(Math.max(0, Math.min(100, opts.header.alpha)) * 1000);
@@ -202,7 +226,7 @@ export async function buildPptx(opts) {
     const grp = setOff(c.xml, it.gx, it.gy).replace(/<p:cNvPr id="\d+"/g, () => `<p:cNvPr id="${id++}"`);
     add += pic + grp;
   }
-  xml = xml.replace('</p:spTree>', add + '</p:spTree>');
+  xml = xml.replace('</p:spTree>', markXml + add + '</p:spTree>');
   if (/="-?\d+\.\d+"/.test(xml)) throw new Error('internal: non-integer coordinate');
   zip.file(path, xml);
   zip.file(rpath, rels);
