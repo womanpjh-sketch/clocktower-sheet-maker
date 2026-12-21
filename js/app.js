@@ -1,6 +1,6 @@
-import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211705';
-import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211705';
-import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211705';
+import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211708';
+import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211708';
+import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211708';
 
 const $ = id => document.getElementById(id);
 const SIGS = {
@@ -217,7 +217,7 @@ async function onPoster(file) {
   cv.getContext('2d').drawImage(img, sx, sy, w, h, 0, 0, cv.width, cv.height);
   S.poster = { cv, data: await bytes(await toBlob(cv)) };
   S.swatches = bandColors(cv);
-  S.lineRec = bandColors(cv, 0.42);
+  S.lineRec = bandColors(cv, 0.42, 3, [LINE_DEF.hline]);
   S.band = S.swatches[0] || '352B53';
   renderSwatches(); renderLineFields();
   const dz = $('dropPoster'); dz.classList.add('done'); showThumb(dz, img.src);
@@ -229,28 +229,49 @@ function showThumb(dz, src) {
   im.src = src;
 }
 // dark, saturated colours that cover the most of the poster
-function bandColors(cv, maxL = 0.3) {
+const hueOf = hx => {
+  const r = parseInt(hx.slice(0, 2), 16), g = parseInt(hx.slice(2, 4), 16), b = parseInt(hx.slice(4, 6), 16);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), c = mx - mn;
+  if (!c) return 0;
+  const h = mx === r ? ((g - b) / c) % 6 : mx === g ? (b - r) / c + 2 : (r - g) / c + 4;
+  return (h * 60 + 360) % 360;
+};
+const hueGap = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+// Poster colours for the bands/dividers: up to n picks, as far apart in hue as the poster allows
+// (wide gap first, then narrower), so the choices are not four shades of the same colour.
+function bandColors(cv, maxL = 0.3, n = 4, avoid = []) {
   const s = document.createElement('canvas'); s.width = 90; s.height = Math.round(90 / A4);
   const g = s.getContext('2d'); g.drawImage(cv, 0, 0, s.width, s.height);
   const d = g.getImageData(0, 0, s.width, s.height).data, bins = new Map();
   for (let i = 0; i < d.length; i += 4) {
     const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255;
     const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2, c = mx - mn;
-    if (l < 0.08 || l > 0.42 || c < 0.08) continue;
+    if (l < 0.08 || l > 0.75 || c < 0.06) continue;   // picks are darkened later, so brighter areas count too
     let hue = mx === r ? ((gg - b) / c) % 6 : mx === gg ? (b - r) / c + 2 : (r - gg) / c + 4;
-    hue = Math.round(((hue * 60 + 360) % 360) / 15);
+    hue = Math.round(((hue * 60 + 360) % 360) / 15) % 24;
     const e = bins.get(hue) || { n: 0, r: 0, g: 0, b: 0, w: 0 };
     const wt = c;                       // favour stronger colour
     e.n++; e.w += wt; e.r += d[i] * wt; e.g += d[i + 1] * wt; e.b += d[i + 2] * wt;
     bins.set(hue, e);
   }
   const hex = v => Math.round(v).toString(16).padStart(2, '0');
-  return [...bins.values()].filter(e => e.n > 20).sort((a, b) => b.w - a.w).slice(0, 5)
+  const cands = [...bins.values()].filter(e => e.n > 8).sort((a, b) => b.w - a.w)
     .map(e => {   // darken toward the template's depth so white labels stay readable
       let r = e.r / e.w, g = e.g / e.w, b = e.b / e.w;
       const L = (Math.max(r, g, b) + Math.min(r, g, b)) / 2 / 255, k = L > maxL ? maxL / L : 1;
       return (hex(r * k) + hex(g * k) + hex(b * k)).toUpperCase();
     });
+  const out = [], taken = avoid.map(hueOf);
+  const rgbGap = (a, b) => Math.hypot(...[0, 2, 4].map(i => parseInt(a.substr(i, 2), 16) - parseInt(b.substr(i, 2), 16)));
+  for (const gap of [60, 40, 25, 12, 0]) {   // a single-colour poster still gets n picks, but never near-duplicates
+    for (const c of cands) {
+      if (out.length >= n) break;
+      if (out.includes(c) || [...out, ...avoid].some(o => rgbGap(o, c) < 20)) continue;
+      const h = hueOf(c);
+      if (taken.every(t => hueGap(t, h) >= gap)) { out.push(c); taken.push(h); }
+    }
+  }
+  return out;
 }
 function renderSwatches() {
   $('swatches').innerHTML = S.swatches.map(c =>
@@ -264,7 +285,7 @@ function renderSwatches() {
 const LINE_DEF = { hline: '795A37', vline: '2E080A' };
 function renderLineFields() {
   for (const k of ['hline']) {
-    const recs = [LINE_DEF[k], ...S.lineRec.filter(c => c !== LINE_DEF[k])].slice(0, 6);
+    const recs = [LINE_DEF[k], ...S.lineRec.filter(c => c !== LINE_DEF[k])].slice(0, 4);
     $(k + 'Sw').innerHTML = recs.map((c, i) =>
       `<button type="button" style="background:#${c}" data-k="${k}" data-c="${c}" aria-label="${i ? '추천 색' : '기본 색'} #${c}" aria-pressed="${c === S[k]}"></button>`).join('');
     $(k + 'Dot').style.background = '#' + S[k];
