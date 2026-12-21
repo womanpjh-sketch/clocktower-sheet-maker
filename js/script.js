@@ -1,5 +1,5 @@
 // Reads a script (official JSON or PDF text) and finds its characters in the database.
-import { TEAMS } from './engine.js?v=202612211454';
+import { TEAMS } from './engine.js?v=202612211633';
 
 export const normKo = s => s.replace(/[\s·・.,:;'"’‘“”()\[\]\-_/]/g, '');
 export const normEn = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');

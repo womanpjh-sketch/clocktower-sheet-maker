@@ -100,11 +100,11 @@ const removeShape = (xml, id) => editShape(xml, id, () => '');
 
 // Where the signature and the top-right marks (Djinn lamp, other Fabled/Loric) go.
 // marks: [{w, h, pad}] in order from the right edge; scale 1 = the Djinn lamp of the reference sheets.
-export function marks(sig, sigScale = 1, list = [], markScale = 1) {
+export function marks(sig, sigScale = 1, list = [], markScale = 1, sigDy = 0) {
   const out = { marks: [] };
   if (sig) {
     const [w, h] = fit(sig.w, sig.h, G.sig.maxW * sigScale, G.sig.maxH * sigScale);
-    out.sig = { x: int(G.sig.right - w), y: int(G.sig.cy - h / 2), w: int(w), h: int(h) };
+    out.sig = { x: int(G.sig.right - w), y: int(G.sig.cy + sigDy - h / 2), w: int(w), h: int(h) };
   }
   const L = 631369 * markScale;      // the lamp's box; icons without padding use 80% of it
   let right = 7597992;
@@ -166,13 +166,13 @@ export async function buildPptx(opts) {
   if (opts.title) {
     const T = opts.title, box = T.box || { x: 0, y: 0, w: T.w, h: T.h };
     const [w, h] = fit(box.w, box.h, G.title.maxW, G.title.maxH);
-    xml = editShape(xml, G.title.id, e => setExt(setOff(e, G.title.cx - w / 2, G.title.cy - h / 2), w, h)
+    xml = editShape(xml, G.title.id, e => setExt(setOff(e, G.title.cx - w / 2, G.title.cy + (opts.titleDy || 0) - h / 2), w, h)
       .replace(/<a:srcRect[^>]*\/>/, cropRect(T, box)));
     zip.file('ppt/media/image5.png', T.data);
   }
   // signature
   const ML = opts.marks || [];
-  const M = marks(opts.sig, opts.sigScale, ML, opts.markScale);
+  const M = marks(opts.sig, opts.sigScale, ML, opts.markScale, opts.sigDy || 0);
   if (opts.sig) {
     const S = opts.sig, { x, y, w, h } = M.sig;
     xml = editShape(xml, G.sig.id, e => setExt(setOff(e, x, y), w, h)

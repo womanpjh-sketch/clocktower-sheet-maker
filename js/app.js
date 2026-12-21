@@ -1,6 +1,6 @@
-import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211454';
-import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211454';
-import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211454';
+import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211633';
+import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211633';
+import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211633';
 
 const $ = id => document.getElementById(id);
 const SIGS = {
@@ -15,7 +15,7 @@ const S = {
   chars: [], index: null, list: [],   // list: [{c, col, order, fuzzy}]
   title: null, poster: null, sig: null,
   teller: '', tone: 'auto', marks: [], markList: [], markIndex: new Map(),
-  header: { color: 'FFFFFF', alpha: 41 }, sigScale: 1, markScale: 1, band: '352B53', swatches: [],
+  header: { color: 'FFFFFF', alpha: 41 }, sigScale: 1, markScale: 1, titleDy: 0, sigDy: 0, band: '352B53', swatches: [],
 };
 const imgCache = new Map();
 
@@ -300,7 +300,7 @@ function sheetData() {
     L: layout(toCols(S.list)), band: S.band, poster: S.poster?.cv,
     title: S.title, sig: S.sig, icon: n => icons.get(n), ...tplImgs,
     marks: S.marks.map(id => markInfo(id)).filter(Boolean),
-    header: S.header, sigScale: S.sigScale, markScale: S.markScale,
+    header: S.header, sigScale: S.sigScale, markScale: S.markScale, titleDy: S.titleDy, sigDy: S.sigDy,
   };
 }
 let drawQueued = false;
@@ -363,7 +363,7 @@ async function make() {
       JSZip: window.JSZip, template: tpl, cols: toCols(S.list),
       icon: async n => new Uint8Array(await (await fetch('data/icons/' + encodeURIComponent(n))).arrayBuffer()),
       bg: S.poster.data, title: S.title, sig: S.sig, band: S.band, marks: await markData(),
-      header: S.header, sigScale: S.sigScale, markScale: S.markScale,
+      header: S.header, sigScale: S.sigScale, markScale: S.markScale, titleDy: S.titleDy, sigDy: S.sigDy,
     });
     const name = baseName();
     save(data, `${name}_캐릭터 시트.pptx`, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
@@ -406,6 +406,10 @@ async function make() {
   const slider = (id, out, fn) => { const f = () => { $(out).textContent = $(id).value + '%'; fn(+$(id).value); draw(); }; $(id).addEventListener('input', f); f(); };
   slider('hdAlpha', 'hdAlphaV', v => { S.header.alpha = v; });
   slider('sigSize', 'sigSizeV', v => { S.sigScale = v / 100; });
+  // up/down in mm (36,000 EMU = 1 mm); negative = up
+  const mm = (id, out, fn) => { const f = () => { const v = +$(id).value; $(out).textContent = v === 0 ? '0' : (v < 0 ? `위 ${-v}mm` : `아래 ${v}mm`); fn(v * 36000); draw(); }; $(id).addEventListener('input', f); f(); };
+  mm('titleY', 'titleYV', v => { S.titleDy = v; });
+  mm('sigY', 'sigYV', v => { S.sigDy = v; });
   slider('markSize', 'markSizeV', v => { S.markScale = v / 100; });
   $('makeBtn').addEventListener('click', make);
   $('pdfBtn').addEventListener('click', makePdf);

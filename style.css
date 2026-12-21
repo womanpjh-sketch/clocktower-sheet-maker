@@ -107,3 +107,4 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .mchip img{width:28px;height:28px;object-fit:contain;background:#5a2a2a;border-radius:50%}
 .mchip button{min-height:36px;min-width:36px;padding:0;border:0;background:transparent;color:var(--muted)}
 select{font:inherit;font-size:16px;min-height:44px;border:1px solid #cdbfc0;border-radius:10px;padding:0 10px;background:#fff}
+.range output.wide{width:5.5em}
