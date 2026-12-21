@@ -1,6 +1,6 @@
-import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211701';
-import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211701';
-import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211701';
+import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211705';
+import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211705';
+import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211705';
 
 const $ = id => document.getElementById(id);
 const SIGS = {
@@ -260,10 +260,10 @@ function renderSwatches() {
   $('bandDot').style.background = '#' + S.band;
   if (document.activeElement !== $('bandHex')) $('bandHex').value = '#' + S.band;
 }
-// divider colours: the template colour always comes first, then poster picks, then a free picker
+// horizontal divider colour (the vertical one stays the template colour): the template colour always comes first, then poster picks, then a free picker
 const LINE_DEF = { hline: '795A37', vline: '2E080A' };
 function renderLineFields() {
-  for (const k of ['hline', 'vline']) {
+  for (const k of ['hline']) {
     const recs = [LINE_DEF[k], ...S.lineRec.filter(c => c !== LINE_DEF[k])].slice(0, 6);
     $(k + 'Sw').innerHTML = recs.map((c, i) =>
       `<button type="button" style="background:#${c}" data-k="${k}" data-c="${c}" aria-label="${i ? '추천 색' : '기본 색'} #${c}" aria-pressed="${c === S[k]}"></button>`).join('');
@@ -417,7 +417,7 @@ async function make() {
   $('teller').addEventListener('change', e => setTeller(e.target.value));
   $('sigTone').addEventListener('change', async e => { S.tone = e.target.value; await pickSig(); draw(); });
   $('swatches').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; S.band = b.dataset.c; renderSwatches(); draw(); });
-  for (const k of ['hline', 'vline']) {
+  for (const k of ['hline']) {
     $(k + 'Sw').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; S[k] = b.dataset.c; renderLineFields(); draw(); });
     $(k + 'Pick').addEventListener('input', e => { S[k] = e.target.value.slice(1).toUpperCase(); renderLineFields(); draw(); });
     $(k + 'Hex').addEventListener('input', e => { const m = e.target.value.trim().match(/^#?([0-9a-f]{6})$/i); if (m) { S[k] = m[1].toUpperCase(); renderLineFields(); draw(); } });
