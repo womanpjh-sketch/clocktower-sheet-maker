@@ -109,3 +109,26 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .mchip button{min-height:36px;min-width:36px;padding:0;border:0;background:transparent;color:var(--muted)}
 select{font:inherit;font-size:16px;min-height:44px;border:1px solid #cdbfc0;border-radius:10px;padding:0 10px;background:#fff}
 .range output.wide{width:5.5em}
+.howto .lead{font-size:17px;margin:-8px 0 24px;color:var(--muted)}
+.sub{font:700 20px/1.2 "SB Aggro",Pretendard,sans-serif;margin:28px 0 12px}
+.prep{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.pcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.pcard h4{margin:0;font-size:18px}
+.pcard>p{margin:2px 0 10px;color:var(--wine);font-weight:700;font-size:15px}
+.pcard ul{margin:0;padding-left:18px;font-size:15px}
+.pcard li{margin:4px 0}
+.tip{margin-top:12px;background:#f3f8f6;border-left:4px solid var(--accent);border-radius:8px;padding:10px 12px;font-size:14.5px}
+.tip q{display:block;margin-top:6px;font-weight:600;quotes:"“" "”"}
+.steps2{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.steps2>li{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+@media(max-width:700px){.steps2>li{grid-template-columns:minmax(0,1fr);gap:8px}}
+.sh{display:flex;align-items:center;gap:10px;align-self:start}
+.sh h4{margin:0;font:500 18px/1.25 "SB Aggro",Pretendard,sans-serif}
+.sn{display:inline grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--wine);color:#fff;font-weight:700}
+.sb p{margin:0 0 6px;font-size:15.5px}
+.sb .sm{color:var(--muted);font-size:14.5px}
+.opts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 14px;margin:0;font-size:15px}
+.opts dt{font-weight:700;color:var(--ink);white-space:nowrap}
+.opts dd{margin:0;color:#3d3436}
+@media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr);gap:2px}.opts dd{margin-bottom:8px}}
+.warn2{margin-top:10px!important;background:#fff8ee;border-left:4px solid #e0a050;border-radius:8px;padding:8px 12px;font-size:14.5px!important}
