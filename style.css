@@ -132,3 +132,4 @@ select{font:inherit;font-size:16px;min-height:44px;border:1px solid #cdbfc0;bord
 .opts dd{margin:0;color:#3d3436}
 @media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr);gap:2px}.opts dd{margin-bottom:8px}}
 .warn2{margin-top:10px!important;background:#fff8ee;border-left:4px solid #e0a050;border-radius:8px;padding:8px 12px;font-size:14.5px!important}
+.cols.one{grid-template-columns:minmax(0,1fr)}

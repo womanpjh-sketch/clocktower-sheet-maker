@@ -1,6 +1,6 @@
-import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211645';
-import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211645';
-import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211645';
+import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211653';
+import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211653';
+import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211653';
 
 const $ = id => document.getElementById(id);
 const SIGS = {
@@ -15,7 +15,7 @@ const S = {
   chars: [], index: null, list: [],   // list: [{c, col, order, fuzzy}]
   title: null, poster: null, sig: null,
   teller: '', tone: 'auto', marks: [], markList: [], markIndex: new Map(),
-  header: { color: 'FFFFFF', alpha: 41 }, sigScale: 1, markScale: 1, titleDy: 0, sigDy: 0, band: '352B53', swatches: [],
+  header: { color: 'FFFFFF', alpha: 41 }, sigScale: 1, markScale: 1, titleDy: 0, sigDy: 0, layout: 'default', band: '352B53', swatches: [],
 };
 const imgCache = new Map();
 
@@ -141,6 +141,11 @@ function renderTeams() {
   box.innerHTML = TEAMS.map(t => {
     const f = S.list.filter(e => e.c.team === t);
     const col = k => f.filter(e => e.col === k).map(e => chip(e)).join('') || '<p>비어 있음</p>';
+    if (S.layout === 'split') {
+      const side = t === 'townsfolk' ? '시트 왼쪽' : '시트 오른쪽';
+      return `<div class="team"><h3>${TEAM_KO[t]} <small>${f.length}명 · ${side}</small></h3>
+        <div class="cols one"><div class="col">${f.map(e => chip(e)).join('') || '<p>비어 있음</p>'}</div></div></div>`;
+    }
     return `<div class="team"><h3>${TEAM_KO[t]} <small>${f.length}명</small></h3>
       <div class="cols"><div class="col">${col(0)}</div><div class="col">${col(1)}</div></div></div>`;
   }).join('');
@@ -154,13 +159,13 @@ function chip(e) {
     <span class="ctl">
       <button type="button" data-a="up" data-i="${i}" aria-label="${esc(c.ko)} 위로">↑</button>
       <button type="button" data-a="down" data-i="${i}" aria-label="${esc(c.ko)} 아래로">↓</button>
-      <button type="button" data-a="side" data-i="${i}" aria-label="${esc(c.ko)} 반대쪽 칸으로">${e.col ? '←' : '→'}</button>
+      ${S.layout === 'split' ? '' : `<button type="button" data-a="side" data-i="${i}" aria-label="${esc(c.ko)} 반대쪽 칸으로">${e.col ? '←' : '→'}</button>`}
       <button type="button" data-a="del" data-i="${i}" aria-label="${esc(c.ko)} 빼기">×</button>
     </span></div>`;
 }
 function move(i, a) {
   const e = S.list[i];
-  const same = S.list.filter(x => x.c.team === e.c.team && x.col === e.col);
+  const same = S.list.filter(x => x.c.team === e.c.team && (S.layout === 'split' || x.col === e.col));
   const k = same.indexOf(e);
   if (a === 'del') S.list.splice(i, 1);
   else if (a === 'side') { S.list.splice(i, 1); e.col = e.col ? 0 : 1; S.list.push(e); }
@@ -297,7 +302,7 @@ async function loadTemplateImages() {
 }
 function sheetData() {
   return {
-    L: layout(toCols(S.list)), band: S.band, poster: S.poster?.cv,
+    L: layout(toCols(S.list), S.layout), band: S.band, poster: S.poster?.cv,
     title: S.title, sig: S.sig, icon: n => icons.get(n), ...tplImgs,
     marks: S.marks.map(id => markInfo(id)).filter(Boolean),
     header: S.header, sigScale: S.sigScale, markScale: S.markScale, titleDy: S.titleDy, sigDy: S.sigDy,
@@ -312,7 +317,7 @@ function draw() {
     const cv = $('pv'), g = cv.getContext('2d');
     const d = sheetData();
     renderSheet(g, cv.width / SLIDE.w, d);
-    if (d.L.warnings.length) setStatus($('makeStatus'), d.L.warnings[0], true);
+    if (d.L.warnings.length) setStatus($('makeStatus'), d.L.warnings[0] + (S.layout === 'split' ? '' : ' 배치 방식을 "디자인 B (세로형)"로 바꾸면 여유가 생길 수 있어요.'), true);
   });
 }
 
@@ -325,7 +330,7 @@ function check() {
   if (!S.teller) miss.push('텔러');
   $('makeBtn').disabled = $('pdfBtn').disabled = $('jpgBtn').disabled = !!miss.length;
   if (miss.length) setStatus($('makeStatus'), `${miss.join(', ')}을(를) 정하면 만들 수 있어요.`);
-  else if (!layout(toCols(S.list)).warnings.length) setStatus($('makeStatus'), '준비됐어요.');
+  else if (!layout(toCols(S.list), S.layout).warnings.length) setStatus($('makeStatus'), '준비됐어요.');
 }
 const baseName = () => ($('fileName').value.trim() || '캐릭터 시트').replace(/[\\/:*?"<>|]/g, '');
 function save(data, filename, type) {
@@ -364,7 +369,7 @@ async function make() {
   try {
     const tpl = await (await fetch('data/template.pptx')).arrayBuffer();
     const { data, warnings } = await buildPptx({
-      JSZip: window.JSZip, template: tpl, cols: toCols(S.list),
+      JSZip: window.JSZip, template: tpl, cols: toCols(S.list), layout: S.layout,
       icon: async n => new Uint8Array(await (await fetch('data/icons/' + encodeURIComponent(n))).arrayBuffer()),
       bg: S.poster.data, title: S.title, sig: S.sig, band: S.band, marks: await markData(),
       header: S.header, sigScale: S.sigScale, markScale: S.markScale, titleDy: S.titleDy, sigDy: S.sigDy,
@@ -404,6 +409,14 @@ async function make() {
     if (m) { S.band = m[1].toUpperCase(); renderSwatches(); draw(); }
   });
   $('bandHex').addEventListener('blur', () => { $('bandHex').value = '#' + S.band; });
+  $('layoutSel').addEventListener('change', e => {
+    S.layout = e.target.value;
+    // one list per type in the split layout (left column first); back to two balanced columns otherwise
+    const byTeam = TEAMS.flatMap(t => [0, 1].flatMap(k => S.list.filter(x => x.c.team === t && (x.col === k || (k === 1 && x.col !== 0)))));
+    S.list = byTeam;
+    if (S.layout === 'split') S.list.forEach(x => { x.col = 0; }); else autoCols(S.list);
+    renderTeams(); draw(); check();
+  });
   $('markAdd').addEventListener('change', e => { const v = e.target.value; e.target.value = ''; if (v && !S.marks.includes(v)) { S.marks.push(v); renderMarks(); } });
   $('markChips').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; S.marks = S.marks.filter(x => x !== b.dataset.m); renderMarks(); });
   $('hdColor').addEventListener('change', e => { S.header.color = e.target.value; draw(); });

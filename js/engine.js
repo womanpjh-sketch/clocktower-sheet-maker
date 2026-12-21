@@ -31,48 +31,66 @@ const STEPS = [
   { top: 957835, min: 0, pad: 0, sec: 20000, indep: false },
   { top: 957835, min: 0, pad: 0, sec: 20000, indep: true },
 ];
-export function layout(cols) {
-  const secs = TEAMS.map(t => ({ team: t, c: cols[t] || [[], []] })).filter(s => s.c[0].length || s.c[1].length);
+// mode "split": all townsfolk down the left; outsiders, minions and demons stacked on the right
+// Design B geometry, from 「너의 결혼식」: left column moved left so it clears the right-hand bands
+const SPLIT = { bandX: 3708033, descX: [1743793, 5555589], iconCx: [590000, 4341556] };
+export function layout(cols, mode = 'default') {
+  const all = TEAMS.map(t => ({ team: t, c: cols[t] || [[], []] })).filter(s => s.c[0].length || s.c[1].length);
+  let stacks;
+  if (mode === 'split') {
+    const tf = all.filter(s => s.team === 'townsfolk').map(s => ({ ...s, c: [[...s.c[0], ...s.c[1]], []] }));
+    const rest = all.filter(s => s.team !== 'townsfolk').map(s => ({ ...s, c: [[], [...s.c[0], ...s.c[1]]] }));
+    stacks = [tf, rest].filter(x => x.length);
+  } else stacks = [all];
   const colSum = (col, st, q = 1) => col.reduce((a, c) => a + c.h * q + st.pad, 0);
   const sharedRows = (s, st, q = 1) => Array.from({ length: Math.max(s.c[0].length, s.c[1].length) },
     (_, i) => Math.max(s.c[0][i]?.h || 0, s.c[1][i]?.h || 0) * q + st.pad);
   const content = (s, st, q = 1) => (st.indep ? Math.max(colSum(s.c[0], st, q), colSum(s.c[1], st, q))
     : sharedRows(s, st, q).reduce((a, b) => a + b, 0)) + 2 * st.sec;
-  const need = (st, q = 1) => secs.reduce((a, s) => a + Math.max(content(s, st, q), st.min), 0);
-  const st = STEPS.find(t => need(t) <= G.bottom - t.top) || STEPS[STEPS.length - 1];
-  const avail = G.bottom - st.top, warnings = [];
-  let q = 1;
-  if (need(st) > avail) {           // shrink row heights (not the text) until it fits
-    const fixed = need(st, 0);
-    q = (avail - fixed) / (need(st) - fixed);
-    if (q < 0.86) warnings.push(`캐릭터가 많아 줄 간격을 ${Math.round((1 - q) * 100)}% 줄였어요. 글이 겹치지 않는지 꼭 확인해 주세요.`);
-  }
-  const heights = secs.map(s => Math.max(content(s, st, q), st.min));
-  const extra = Math.max(0, avail - heights.reduce((a, b) => a + b, 0));
-  const totalRows = secs.reduce((a, s) => a + (st.indep ? Math.max(s.c[0].length, s.c[1].length) : sharedRows(s, st).length), 0);
-  const out = [];
-  let y = st.top;
-  secs.forEach((s, si) => {
-    const nr = st.indep ? Math.max(s.c[0].length, s.c[1].length) : sharedRows(s, st).length;
-    const H = heights[si] + extra * nr / totalRows;
-    s.y = Math.round(y);
-    const place = (c, col, mid) => out.push({
-      c, col, team: s.team, gx: G.descX[col] - c.descDx, gy: int(mid - c.h / 2),
-      ix: int(G.iconCx[col] - c.iw / 2), iy: int(mid + c.iconDy - c.ih / 2),
-    });
-    // each column fills the whole section with even gaps, so a column with
-    // fewer characters (e.g. 6 beside 7) spreads out instead of leaving an empty slot
-    for (const col of [0, 1]) {
-      const list = s.c[col]; if (!list.length) continue;
-      const add = (H - 2 * st.sec - colSum(list, st, q)) / list.length;
-      let ry = y + st.sec;
-      for (const c of list) { const h = c.h * q + st.pad + add; place(c, col, ry + h / 2); ry += h; }
+  const need = (secs, st, q = 1) => secs.reduce((a, s) => a + Math.max(content(s, st, q), st.min), 0);
+  const st = STEPS.find(t => stacks.every(k => need(k, t) <= G.bottom - t.top)) || STEPS[STEPS.length - 1];
+  const avail = G.bottom - st.top, warnings = [], out = [], secsOut = [];
+  for (const secs of stacks) {
+    let q = 1;
+    if (need(secs, st) > avail) {           // shrink row heights (not the text) until it fits
+      const fixed = need(secs, st, 0);
+      q = (avail - fixed) / (need(secs, st) - fixed);
+      if (q < 0.86 && !warnings.length) warnings.push(`캐릭터가 많아 줄 간격을 ${Math.round((1 - q) * 100)}% 줄였어요. 글이 겹치지 않는지 꼭 확인해 주세요.`);
     }
-    y += H;
-    s.h = Math.round(y) - s.y;
-  });
-  if (secs.length) secs[secs.length - 1].h = G.bottom - secs[secs.length - 1].y;
-  return { secs, items: out, warnings, top: st.top };
+    const nrOf = s => Math.max(s.c[0].length, s.c[1].length);
+    const heights = secs.map(s => Math.max(content(s, st, q), st.min));
+    const extra = Math.max(0, avail - heights.reduce((a, b) => a + b, 0));
+    const totalRows = secs.reduce((a, s) => a + nrOf(s), 0);
+    let y = st.top;
+    secs.forEach((s, si) => {
+      const H = heights[si] + extra * nrOf(s) / totalRows;
+      s.y = Math.round(y);
+      const GX = mode === 'split' ? SPLIT : G;
+      const place = (c, col, mid) => out.push({
+        c, col, team: s.team, gx: GX.descX[col] - c.descDx, gy: int(mid - c.h / 2),
+        ix: int(GX.iconCx[col] - c.iw / 2), iy: int(mid + c.iconDy - c.ih / 2),
+      });
+      // each column fills the whole section with even gaps, so a column with
+      // fewer characters (e.g. 6 beside 7) spreads out instead of leaving an empty slot
+      for (const col of [0, 1]) {
+        const list = s.c[col]; if (!list.length) continue;
+        const add = (H - 2 * st.sec - colSum(list, st, q)) / list.length;
+        let ry = y + st.sec;
+        for (const c of list) { const h = c.h * q + st.pad + add; place(c, col, ry + h / 2); ry += h; }
+      }
+      y += H;
+      s.h = Math.round(y) - s.y;
+      const right = mode === 'split' && s.team !== 'townsfolk';
+      s.bx = right ? SPLIT.bandX : 0;          // band x
+      s.vline = mode !== 'split';               // centre divider inside the section
+      s.hline = si > 0;                         // rule on the section's top edge
+      s.lx = s.bx + 171690;                     // where that rule starts
+      secsOut.push(s);
+    });
+    if (secs.length) secs[secs.length - 1].h = G.bottom - secs[secs.length - 1].y;
+  }
+  secsOut.sort((a, b) => TEAMS.indexOf(a.team) - TEAMS.indexOf(b.team));
+  return { secs: secsOut, items: out, warnings, top: st.top, mode };
 }
 
 // --- XML helpers (string based, the template is fixed) ---
@@ -140,7 +158,7 @@ export async function buildPptx(opts) {
   const path = 'ppt/slides/slide1.xml', rpath = 'ppt/slides/_rels/slide1.xml.rels';
   let xml = await zip.file(path).async('string');
   let rels = await zip.file(rpath).async('string');
-  const L = layout(opts.cols);
+  const L = layout(opts.cols, opts.layout);
 
   // sections: bands, lines, dividers
   for (const t of TEAMS) {
@@ -151,16 +169,17 @@ export async function buildPptx(opts) {
       if (G.hline[t]) xml = removeShape(xml, G.hline[t]);
       continue;
     }
-    xml = editShape(xml, G.band[t], e => setExt(setOff(e, 0, s.y), 343379, s.h)
+    xml = editShape(xml, G.band[t], e => setExt(setOff(e, s.bx, s.y), 343379, s.h)
       .replace(/<a:srgbClr val="[0-9A-Fa-f]{6}"\/>/, `<a:srgbClr val="${opts.band}"/>`));
-    xml = editShape(xml, G.vline[t], e => setExt(setOff(e, 3955248, s.y + 40000), 0, s.h - 80000));
-    if (G.hline[t]) xml = editShape(xml, G.hline[t], e => setOff(e, 171690, s.y));
+    if (s.vline) xml = editShape(xml, G.vline[t], e => setExt(setOff(e, 3955248, s.y + 40000), 0, s.h - 80000));
+    else xml = removeShape(xml, G.vline[t]);
+    if (G.hline[t]) {
+      if (s.hline) xml = editShape(xml, G.hline[t], e => setExt(setOff(e, s.lx, s.y), 7674211 - (s.lx - 171690), 0));
+      else xml = removeShape(xml, G.hline[t]);
+    }
   }
   // white panel follows the top of the first section
   xml = editShape(xml, 265, e => setExt(setOff(e, -66027, L.top), 7892717, G.bottom - L.top + 1));
-  // the first visible section must not draw a line on its top edge
-  const first = L.secs[0];
-  if (first && G.hline[first.team]) xml = removeShape(xml, G.hline[first.team]);
 
   // title
   if (opts.title) {

@@ -1,7 +1,7 @@
 // Draws the sheet on a canvas the way the PPTX lays it out: used for the live
 // preview and for the PDF download. Text comes from each character's slide XML.
 
-import { marks } from './engine.js?v=202612211645';
+import { marks } from './engine.js?v=202612211653';
 
 const NS_A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const NS_P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
@@ -207,22 +207,23 @@ export function renderSheet(g, k, d) {
   ML.forEach((m, i) => { if (m.img) { const P = M.marks[i]; g.drawImage(m.img, X(P.x), X(P.y), X(P.w), X(P.h)); } });
   if (d.sig) g.drawImage(d.sig.img, X(M.sig.x), X(M.sig.y), X(M.sig.w), X(M.sig.h));
   const LBL = { townsfolk: 'TOWNSFOLK', outsider: 'OUTSIDERS', minion: 'MINIONS', demon: 'DEMONS' };
-  d.L.secs.forEach((s, i) => {
-    g.fillStyle = '#' + d.band; g.fillRect(0, X(s.y), X(343379), X(s.h));
+  d.L.secs.forEach(s => {
+    g.fillStyle = '#' + d.band; g.fillRect(X(s.bx), X(s.y), X(343379), X(s.h));
     // vertical label: 11.33pt, letter-spaced, rotated like eaVert
-    g.save(); g.translate(X(171690 + 38856), X(s.y + s.h / 2)); g.rotate(Math.PI / 2);
+    g.save(); g.translate(X(s.bx + 171690 + 38856), X(s.y + s.h / 2)); g.rotate(Math.PI / 2);
     g.fillStyle = '#f2f2f2'; g.font = cssFont('조선100년체', true, 11.33 * PT * k); g.textBaseline = 'middle';
     const sp = 6.48 * PT * k, chars = [...LBL[s.team]];
     const tw = chars.reduce((a, c) => a + g.measureText(c).width + sp, -sp);
     let cx = -tw / 2;
     for (const c of chars) { g.fillText(c, cx, 0); cx += g.measureText(c).width + sp; }
     g.restore();
-    if (i) {   // brown rule with a diamond head between sections
+    if (s.hline) {   // brown rule with a diamond head between sections
       g.strokeStyle = '#795A37'; g.lineWidth = Math.max(0.5, X(9525));
-      g.beginPath(); g.moveTo(X(171690), X(s.y)); g.lineTo(X(171690 + 7674211), X(s.y)); g.stroke();
+      g.beginPath(); g.moveTo(X(s.lx), X(s.y)); g.lineTo(X(171690 + 7674211), X(s.y)); g.stroke();
       const r = X(40000); g.fillStyle = '#795A37';
-      g.beginPath(); g.moveTo(X(171690) - r, X(s.y)); g.lineTo(X(171690), X(s.y) - r / 1.6); g.lineTo(X(171690) + r, X(s.y)); g.lineTo(X(171690), X(s.y) + r / 1.6); g.fill();
+      g.beginPath(); g.moveTo(X(s.lx) - r, X(s.y)); g.lineTo(X(s.lx), X(s.y) - r / 1.6); g.lineTo(X(s.lx) + r, X(s.y)); g.lineTo(X(s.lx), X(s.y) + r / 1.6); g.fill();
     }
+    if (!s.vline) return;
     const y0 = X(s.y + 40000), y1 = X(s.y + s.h - 40000);
     const gr = g.createLinearGradient(0, y0, 0, y1);
     gr.addColorStop(0, 'rgba(46,8,10,0)'); gr.addColorStop(0.16, 'rgba(46,8,10,1)');
