@@ -60,21 +60,13 @@ export function layout(cols) {
       c, col, team: s.team, gx: G.descX[col] - c.descDx, gy: int(mid - c.h / 2),
       ix: int(G.iconCx[col] - c.iw / 2), iy: int(mid + c.iconDy - c.ih / 2),
     });
-    if (st.indep) {
-      for (const col of [0, 1]) {
-        const list = s.c[col]; if (!list.length) continue;
-        const add = (H - 2 * st.sec - colSum(list, st, q)) / list.length;
-        let ry = y + st.sec;
-        for (const c of list) { const h = c.h * q + st.pad + add; place(c, col, ry + h / 2); ry += h; }
-      }
-    } else {
-      const rows = sharedRows(s, st, q), add = (H - 2 * st.sec - rows.reduce((a, b) => a + b, 0)) / rows.length;
+    // each column fills the whole section with even gaps, so a column with
+    // fewer characters (e.g. 6 beside 7) spreads out instead of leaving an empty slot
+    for (const col of [0, 1]) {
+      const list = s.c[col]; if (!list.length) continue;
+      const add = (H - 2 * st.sec - colSum(list, st, q)) / list.length;
       let ry = y + st.sec;
-      rows.forEach((h0, i) => {
-        const h = h0 + add;
-        [s.c[0][i], s.c[1][i]].forEach((c, col) => c && place(c, col, ry + h / 2));
-        ry += h;
-      });
+      for (const c of list) { const h = c.h * q + st.pad + add; place(c, col, ry + h / 2); ry += h; }
     }
     y += H;
     s.h = Math.round(y) - s.y;
