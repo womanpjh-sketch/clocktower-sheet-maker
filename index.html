@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시계탑 캐릭터 시트 만들기</title>
+<meta name="description" content="블러드 온 더 클락타워 스크립트(PDF·JSON)를 올리면 캐릭터 시트 PPTX를 만들어 주는 도구">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>시계탑 캐릭터 시트 만들기</h1>
+    <p>스크립트를 올리면 캐릭터를 골라 주고, 제목과 포스터를 넣어 편집 가능한 PPTX 시트를 만들어요.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="grid">
+    <div class="steps">
+      <section class="card" id="s1">
+        <h2><span class="n">1</span>스크립트 올리기</h2>
+        <label class="drop" id="dropScript">
+          <input type="file" id="fScript" accept=".pdf,.json,application/pdf,application/json">
+          <b>PDF 또는 JSON 파일</b>
+          <span>공식 스크립트 툴에서 받은 JSON, 또는 스크립트 PDF(한글·영문)</span>
+        </label>
+        <p class="status" id="scriptStatus"></p>
+      </section>
+
+      <section class="card" id="s2">
+        <h2><span class="n">2</span>캐릭터 확인</h2>
+        <p class="hint">자동으로 찾은 캐릭터예요. 빠진 캐릭터는 검색해서 넣고, 화살표로 순서와 왼쪽·오른쪽 칸을 바꿀 수 있어요.</p>
+        <div class="add">
+          <input type="search" id="addInput" list="allChars" placeholder="캐릭터 이름 검색 (한글 또는 영문)" autocomplete="off">
+          <datalist id="allChars"></datalist>
+          <button type="button" id="addBtn">넣기</button>
+        </div>
+        <div id="teams"></div>
+        <p class="warn" id="missing"></p>
+      </section>
+
+      <section class="card" id="s3">
+        <h2><span class="n">3</span>디자인</h2>
+        <div class="row2">
+          <label class="drop small" id="dropTitle">
+            <input type="file" id="fTitle" accept="image/png,image/*">
+            <b>제목 이미지</b><span>PNG (투명 배경 권장)</span>
+          </label>
+          <label class="drop small" id="dropPoster">
+            <input type="file" id="fPoster" accept="image/*">
+            <b>배경 포스터</b><span>A4 비율이 아니면 가운데를 잘라 써요</span>
+          </label>
+        </div>
+        <div class="field">
+          <span class="lbl">텔러</span>
+          <div class="seg" id="teller">
+            <label><input type="radio" name="teller" value="ssapt"><span>쌉티</span></label>
+            <label><input type="radio" name="teller" value="jyejye"><span>졔졔</span></label>
+            <label><input type="radio" name="teller" value="edod"><span>에도드</span></label>
+          </div>
+        </div>
+        <div class="field" id="sigToneField" hidden>
+          <span class="lbl">서명 색</span>
+          <div class="seg" id="sigTone">
+            <label><input type="radio" name="tone" value="auto" checked><span>자동</span></label>
+            <label><input type="radio" name="tone" value="w"><span>흰색</span></label>
+            <label><input type="radio" name="tone" value="b"><span>검은색</span></label>
+          </div>
+        </div>
+        <div class="field">
+          <span class="lbl">유형 띠 색</span>
+          <div class="swatches" id="swatches"></div>
+          <input type="color" id="band" value="#352b53" aria-label="띠 색 직접 고르기">
+        </div>
+        <div class="field">
+          <label class="lbl" for="fileName">파일 이름</label>
+          <input type="text" id="fileName" placeholder="스크립트 이름">
+        </div>
+      </section>
+
+      <section class="card go">
+        <button type="button" id="makeBtn" class="primary" disabled>PPTX 만들기</button>
+        <p class="status" id="makeStatus">스크립트, 제목 이미지, 포스터, 텔러를 정하면 만들 수 있어요.</p>
+      </section>
+    </div>
+
+    <aside class="preview">
+      <div class="sticky">
+        <canvas id="pv" width="595" height="842" aria-label="시트 미리보기"></canvas>
+        <p class="hint">미리보기는 배치 확인용이에요. 글꼴과 줄바꿈은 PowerPoint에서 조금 다를 수 있어요.</p>
+      </div>
+    </aside>
+  </div>
+</main>
+<footer class="wrap foot">캐릭터 문구와 아이콘은 「캐릭터 정리」 자료를 그대로 씁니다. Blood on the Clocktower © The Pandemonium Institute.</footer>
+
+<script src="vendor/jszip.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
