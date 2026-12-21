@@ -14,7 +14,8 @@ const EMU = 595 / 7559675;            // preview scale
 const S = {
   chars: [], index: null, list: [],   // list: [{c, col, order, fuzzy}]
   title: null, poster: null, sig: null,
-  teller: '', tone: 'auto', djinn: false, band: '352B53', swatches: [],
+  teller: '', tone: 'auto', djinn: false,
+  header: { color: 'FFFFFF', alpha: 41 }, sigScale: 1, djinnScale: 1, band: '352B53', swatches: [],
 };
 const imgCache = new Map();
 
@@ -80,7 +81,7 @@ async function onScript(file) {
       r = fromPdf(await readPdf(new Uint8Array(await file.arrayBuffer())), S.index);
     }
     S.list = r.found;
-    S.djinn = !!r.djinn; $('djinn').checked = S.djinn;
+    S.djinn = !!r.djinn; $('djinn').checked = S.djinn; $('djinnSizeField').hidden = !S.djinn;
     const counts = TEAMS.map(t => S.list.filter(e => e.c.team === t).length);
     const name = r.meta.name || file.name.replace(/\.[^.]+$/, '');
     $('fileName').value = name;
@@ -260,6 +261,7 @@ function sheetData() {
   return {
     L: layout(toCols(S.list)), band: S.band, poster: S.poster?.cv,
     title: S.title, sig: S.sig, icon: n => icons.get(n), ...tplImgs, djinn: S.djinn,
+    header: S.header, sigScale: S.sigScale, djinnScale: S.djinnScale,
   };
 }
 let drawQueued = false;
@@ -322,6 +324,7 @@ async function make() {
       JSZip: window.JSZip, template: tpl, cols: toCols(S.list),
       icon: async n => new Uint8Array(await (await fetch('data/icons/' + encodeURIComponent(n))).arrayBuffer()),
       bg: S.poster.data, title: S.title, sig: S.sig, band: S.band, djinn: S.djinn,
+      header: S.header, sigScale: S.sigScale, djinnScale: S.djinnScale,
     });
     const name = baseName();
     save(data, `${name}_캐릭터 시트.pptx`, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
@@ -358,7 +361,12 @@ async function make() {
     if (m) { S.band = m[1].toUpperCase(); renderSwatches(); draw(); }
   });
   $('bandHex').addEventListener('blur', () => { $('bandHex').value = '#' + S.band; });
-  $('djinn').addEventListener('change', e => { S.djinn = e.target.checked; draw(); });
+  $('djinn').addEventListener('change', e => { S.djinn = e.target.checked; $('djinnSizeField').hidden = !S.djinn; draw(); });
+  $('hdColor').addEventListener('change', e => { S.header.color = e.target.value; draw(); });
+  const slider = (id, out, fn) => { const f = () => { $(out).textContent = $(id).value + '%'; fn(+$(id).value); draw(); }; $(id).addEventListener('input', f); f(); };
+  slider('hdAlpha', 'hdAlphaV', v => { S.header.alpha = v; });
+  slider('sigSize', 'sigSizeV', v => { S.sigScale = v / 100; });
+  slider('djinnSize', 'djinnSizeV', v => { S.djinnScale = v / 100; });
   $('makeBtn').addEventListener('click', make);
   $('pdfBtn').addEventListener('click', makePdf);
   boot();

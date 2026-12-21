@@ -106,6 +106,18 @@ const setOff = (s, x, y) => s.replace(/<a:off x="-?\d+" y="-?\d+"\/>/, `<a:off x
 const setExt = (s, cx, cy) => s.replace(/<a:ext cx="\d+" cy="\d+"\/>/, `<a:ext cx="${int(cx)}" cy="${int(cy)}"/>`);
 const removeShape = (xml, id) => editShape(xml, id, () => '');
 
+// where the signature and the djinn lamp go, at a size factor (1 = as on the reference sheets)
+export function marks(sig, sigScale = 1, djinnScale = 1) {
+  const out = {};
+  if (sig) {
+    const [w, h] = fit(sig.w, sig.h, G.sig.maxW * sigScale, G.sig.maxH * sigScale);
+    out.sig = { x: int(G.sig.right - w), y: int(G.sig.cy - h / 2), w: int(w), h: int(h) };
+  }
+  const L = int(631369 * djinnScale);
+  out.lamp = { x: 7597992 - L, y: int(202114 - L / 2), w: L, h: L };
+  return out;
+}
+
 function cropRect(img, box) {
   // srcRect in 1/1000 % from a pixel crop box {x,y,w,h} of an image {w,h}
   const l = int(box.x / img.w * 100000), t = int(box.y / img.h * 100000);
@@ -159,10 +171,10 @@ export async function buildPptx(opts) {
     zip.file('ppt/media/image5.png', T.data);
   }
   // signature
+  const M = marks(opts.sig, opts.sigScale, opts.djinnScale);
   if (opts.sig) {
-    const S = opts.sig;
-    const [w, h] = fit(S.w, S.h, G.sig.maxW, G.sig.maxH);
-    xml = editShape(xml, G.sig.id, e => setExt(setOff(e, G.sig.right - w, G.sig.cy - h / 2), w, h)
+    const S = opts.sig, { x, y, w, h } = M.sig;
+    xml = editShape(xml, G.sig.id, e => setExt(setOff(e, x, y), w, h)
       .replace(/<a:srcRect[^>]*\/>/, '<a:srcRect/>'));
     zip.file('ppt/media/image3.png', S.data);
   } else {
@@ -170,6 +182,13 @@ export async function buildPptx(opts) {
   }
   if (opts.bg) zip.file('ppt/media/image1.png', opts.bg);
   if (!opts.djinn) xml = removeShape(xml, G.djinn);   // the lamp mark: only for scripts with jinxes
+  else xml = editShape(xml, G.djinn, e => setExt(setOff(e, M.lamp.x, M.lamp.y), M.lamp.w, M.lamp.h));
+  // title backdrop: white or black, opacity in %
+  if (opts.header) {
+    const a = int(Math.max(0, Math.min(100, opts.header.alpha)) * 1000);
+    xml = editShape(xml, 5, e => e.replace(/<a:solidFill><a:schemeClr val="bg1"><a:alpha val="\d+"\/><\/a:schemeClr><\/a:solidFill>/,
+      `<a:solidFill><a:srgbClr val="${opts.header.color}"><a:alpha val="${a}"/></a:srgbClr></a:solidFill>`));
+  }
 
   // characters
   let id = 4000, rid = 300, add = '';
