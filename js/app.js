@@ -1,6 +1,6 @@
-import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js';
-import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js';
-import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js';
+import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211448';
+import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211448';
+import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211448';
 
 const $ = id => document.getElementById(id);
 const SIGS = {

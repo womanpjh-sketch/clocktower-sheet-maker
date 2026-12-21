@@ -1,7 +1,7 @@
 // Draws the sheet on a canvas the way the PPTX lays it out: used for the live
 // preview and for the PDF download. Text comes from each character's slide XML.
 
-import { marks } from './engine.js';
+import { marks } from './engine.js?v=202612211448';
 
 const NS_A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const NS_P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
