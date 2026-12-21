@@ -1,4 +1,5 @@
 import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js';
+import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js';
 import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js';
 
 const $ = id => document.getElementById(id);
@@ -40,7 +41,9 @@ async function boot() {
   S.chars = await r.json();
   S.index = makeIndex(S.chars);
   $('allChars').innerHTML = S.chars.map(c => `<option value="${esc(c.ko)} (${esc(c.en)})"></option>`).join('');
-  renderTeams(); renderSwatches(); draw(); check();
+  renderTeams(); renderSwatches(); check();
+  try { await loadTemplateImages(); } catch (e) { console.error(e); }
+  draw();
 }
 
 // ---------- step 1: script ----------
@@ -237,67 +240,38 @@ async function pickSig() {
 }
 
 // ---------- preview ----------
+const icons = new Map();          // icon file -> HTMLImageElement (loaded)
+const tplImgs = {};               // lamp + design credit from the template
+async function ensureIcons() {
+  await Promise.all(S.list.map(async e => {
+    if (icons.has(e.c.icon)) return;
+    try { icons.set(e.c.icon, await loadImg('data/icons/' + encodeURIComponent(e.c.icon))); } catch { icons.set(e.c.icon, null); }
+  }));
+}
+async function loadTemplateImages() {
+  const zip = await window.JSZip.loadAsync(await (await fetch('data/template.pptx')).arrayBuffer());
+  for (const [k, f] of [['designed', 'image2.png'], ['lamp', 'image4.png']]) {
+    const b = await zip.file('ppt/media/' + f).async('blob');
+    tplImgs[k] = await loadImg(URL.createObjectURL(b));
+  }
+}
+function sheetData() {
+  return {
+    L: layout(toCols(S.list)), band: S.band, poster: S.poster?.cv,
+    title: S.title, sig: S.sig, icon: n => icons.get(n), ...tplImgs,
+  };
+}
 let drawQueued = false;
 function draw() {
   if (drawQueued) return; drawQueued = true;
-  requestAnimationFrame(async () => { drawQueued = false; await paint(); });
-}
-async function paint() {
-  const cv = $('pv'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
-  const X = v => v * EMU;
-  g.clearRect(0, 0, W, H);
-  if (S.poster) g.drawImage(S.poster.cv, 0, 0, W, H); else { g.fillStyle = '#3a2a2c'; g.fillRect(0, 0, W, H); }
-  g.fillStyle = 'rgba(255,255,255,.41)'; g.fillRect(0, 0, W, X(1356746));
-  g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(0, X(1100000), W, X(9193193));
-  if (S.title) {
-    const b = S.title.box, k = Math.min(5000000 / b.w, 860556 / b.h), w = b.w * k, h = b.h * k;
-    g.drawImage(S.title.img, b.x, b.y, b.w, b.h, X(3779837 - w / 2), X(550000 - h / 2), X(w), X(h));
-  }
-  if (S.sig) {
-    const k = Math.min(1100000 / S.sig.w, 380000 / S.sig.h), w = S.sig.w * k, h = S.sig.h * k;
-    g.drawImage(S.sig.img, X(7470000 - w), X(790000 - h / 2), X(w), X(h));
-  }
-  const L = layout(toCols(S.list));
-  g.font = '600 7px Pretendard, sans-serif';
-  L.secs.forEach((s, i) => {
-    g.fillStyle = '#' + S.band; g.fillRect(0, X(s.y), X(343379), X(s.h));
-    g.save(); g.translate(X(171690), X(s.y + s.h / 2)); g.rotate(Math.PI / 2);
-    g.fillStyle = '#f2f2f2'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText({ townsfolk: 'TOWNSFOLK', outsider: 'OUTSIDERS', minion: 'MINIONS', demon: 'DEMONS' }[s.team].split('').join(' '), 0, 0);
-    g.restore();
-    g.strokeStyle = '#795A37'; g.lineWidth = 0.6;
-    if (i) { g.beginPath(); g.moveTo(X(171690), X(s.y)); g.lineTo(W, X(s.y)); g.stroke(); }
-    g.strokeStyle = 'rgba(46,8,10,.5)'; g.beginPath(); g.moveTo(X(3955248), X(s.y + 80000)); g.lineTo(X(3955248), X(s.y + s.h - 80000)); g.stroke();
+  requestAnimationFrame(async () => {
+    drawQueued = false;
+    await Promise.all([loadFonts(), ensureIcons()]);
+    const cv = $('pv'), g = cv.getContext('2d');
+    const d = sheetData();
+    renderSheet(g, cv.width / SLIDE.w, d);
+    if (d.L.warnings.length) setStatus($('makeStatus'), d.L.warnings[0], true);
   });
-  for (const it of L.items) {
-    const c = it.c, good = c.team === 'townsfolk' || c.team === 'outsider';
-    try {
-      const im = await loadImg('data/icons/' + encodeURIComponent(c.icon));
-      g.drawImage(im, X(it.ix), X(it.iy), X(c.iw), X(c.ih));
-    } catch { /* icon missing: skip in preview */ }
-    const top = X(it.gy), x = X(it.gx), dx = X(it.gx + c.descDx);
-    g.fillStyle = good ? '#0070C0' : '#6E0101'; g.font = '700 10px Pretendard, sans-serif'; g.textBaseline = 'top';
-    g.fillText(c.ko, x, top + X(c.h) / 2 - 9);
-    g.fillStyle = '#333'; g.font = '6px Pretendard, sans-serif';
-    g.fillText(c.en, x + 3, top + X(c.h) / 2 + 3);
-    g.font = '5.4px Pretendard, sans-serif'; g.fillStyle = '#222';
-    const lines = wrap(g, c.desc, X(1948100 - 39600));
-    const lh = X(131500), y0 = top + X(c.h) / 2 - lines.length * lh / 2;
-    lines.forEach((ln, k) => g.fillText(ln, dx + X(39600), y0 + k * lh));
-  }
-  if (L.warnings.length) setStatus($('makeStatus'), L.warnings[0], true);
-}
-function wrap(g, text, maxW) {
-  const out = []; let line = '';
-  for (const ch of text) {
-    if (g.measureText(line + ch).width > maxW && line) {
-      const sp = line.lastIndexOf(' ');
-      if (sp > 0) { out.push(line.slice(0, sp)); line = line.slice(sp + 1) + ch; }
-      else { out.push(line); line = ch; }
-    } else line += ch;
-  }
-  if (line) out.push(line);
-  return out;
 }
 
 // ---------- make ----------
@@ -307,9 +281,36 @@ function check() {
   if (!S.title) miss.push('제목 이미지');
   if (!S.poster) miss.push('포스터');
   if (!S.teller) miss.push('텔러');
-  $('makeBtn').disabled = !!miss.length;
+  $('makeBtn').disabled = $('pdfBtn').disabled = !!miss.length;
   if (miss.length) setStatus($('makeStatus'), `${miss.join(', ')}을(를) 정하면 만들 수 있어요.`);
   else if (!layout(toCols(S.list)).warnings.length) setStatus($('makeStatus'), '준비됐어요.');
+}
+const baseName = () => ($('fileName').value.trim() || '캐릭터 시트').replace(/[\\/:*?"<>|]/g, '');
+function save(data, filename, type) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = document.createElement('a'); a.href = url; a.download = filename;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+async function makePdf() {
+  const btn = $('pdfBtn'), st = $('makeStatus');
+  btn.disabled = true; setStatus(st, 'PDF 만드는 중…');
+  try {
+    await Promise.all([loadFonts(), ensureIcons()]);
+    const cv = document.createElement('canvas');
+    cv.width = 2067; cv.height = Math.round(2067 * SLIDE.h / SLIDE.w);   // A4 at 250 dpi
+    const g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    renderSheet(g, cv.width / SLIDE.w, sheetData());
+    const jpg = await bytes(await toBlob(cv, 'image/jpeg', 0.92));
+    const name = baseName();
+    save(jpegToPdf(jpg, cv.width, cv.height), `${name}_캐릭터 시트.pdf`, 'application/pdf');
+    setStatus(st, `「${name}_캐릭터 시트.pdf」를 내려받았어요.`);
+  } catch (e) {
+    console.error(e);
+    setStatus(st, 'PDF를 만드는 중 문제가 생겼어요: ' + e.message, true);
+  }
+  btn.disabled = false;
 }
 async function make() {
   const btn = $('makeBtn'), st = $('makeStatus');
@@ -321,11 +322,8 @@ async function make() {
       icon: async n => new Uint8Array(await (await fetch('data/icons/' + encodeURIComponent(n))).arrayBuffer()),
       bg: S.poster.data, title: S.title, sig: S.sig, band: S.band,
     });
-    const name = ($('fileName').value.trim() || '캐릭터 시트').replace(/[\\/:*?"<>|]/g, '');
-    const url = URL.createObjectURL(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }));
-    const a = document.createElement('a'); a.href = url; a.download = `${name}_캐릭터 시트.pptx`;
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const name = baseName();
+    save(data, `${name}_캐릭터 시트.pptx`, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
     setStatus(st, warnings.length ? `만들었어요. 단, ${warnings[0]}` : `「${name}_캐릭터 시트.pptx」를 내려받았어요.`, !!warnings.length);
   } catch (e) {
     console.error(e);
@@ -360,5 +358,6 @@ async function make() {
   });
   $('bandHex').addEventListener('blur', () => { $('bandHex').value = '#' + S.band; });
   $('makeBtn').addEventListener('click', make);
+  $('pdfBtn').addEventListener('click', makePdf);
   boot();
 }
