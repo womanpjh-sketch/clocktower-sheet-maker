@@ -1,6 +1,6 @@
-import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211708';
-import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211708';
-import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211708';
+import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211716';
+import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211716';
+import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211716';
 
 const $ = id => document.getElementById(id);
 const SIGS = {
@@ -16,7 +16,7 @@ const S = {
   title: null, poster: null, sig: null,
   teller: '', tone: 'auto', marks: [], markList: [], markIndex: new Map(),
   header: { color: 'FFFFFF', alpha: 41 }, sigScale: 1, markScale: 1, titleDy: 0, sigDy: 0, layout: 'default',
-  hline: '795A37', vline: '2E080A', lineRec: [], band: '352B53', swatches: [],
+  hline: '795A37', vline: '2E080A', lineRec: [], lineMore: [], band: '352B53', swatches: [], swMore: [],
 };
 const imgCache = new Map();
 
@@ -216,8 +216,8 @@ async function onPoster(file) {
   const cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
   cv.getContext('2d').drawImage(img, sx, sy, w, h, 0, 0, cv.width, cv.height);
   S.poster = { cv, data: await bytes(await toBlob(cv)) };
-  S.swatches = bandColors(cv);
-  S.lineRec = bandColors(cv, 0.42, 3, [LINE_DEF.hline]);
+  ({ top: S.swatches, more: S.swMore } = bandColors(cv));
+  ({ top: S.lineRec, more: S.lineMore } = bandColors(cv, 0.42, 3, [LINE_DEF.hline]));
   S.band = S.swatches[0] || '352B53';
   renderSwatches(); renderLineFields();
   const dz = $('dropPoster'); dz.classList.add('done'); showThumb(dz, img.src);
@@ -239,7 +239,7 @@ const hueOf = hx => {
 const hueGap = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
 // Poster colours for the bands/dividers: up to n picks, as far apart in hue as the poster allows
 // (wide gap first, then narrower), so the choices are not four shades of the same colour.
-function bandColors(cv, maxL = 0.3, n = 4, avoid = []) {
+function bandColors(cv, maxL = 0.3, n = 4, avoid = [], extra = 12) {
   const s = document.createElement('canvas'); s.width = 90; s.height = Math.round(90 / A4);
   const g = s.getContext('2d'); g.drawImage(cv, 0, 0, s.width, s.height);
   const d = g.getImageData(0, 0, s.width, s.height).data, bins = new Map();
@@ -248,14 +248,14 @@ function bandColors(cv, maxL = 0.3, n = 4, avoid = []) {
     const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2, c = mx - mn;
     if (l < 0.08 || l > 0.75 || c < 0.06) continue;   // picks are darkened later, so brighter areas count too
     let hue = mx === r ? ((gg - b) / c) % 6 : mx === gg ? (b - r) / c + 2 : (r - gg) / c + 4;
-    hue = Math.round(((hue * 60 + 360) % 360) / 15) % 24;
+    hue = Math.round(((hue * 60 + 360) % 360) / 10) % 36 + 36 * (l < 0.25 ? 0 : l < 0.45 ? 1 : 2);   // hue × dark/mid/light
     const e = bins.get(hue) || { n: 0, r: 0, g: 0, b: 0, w: 0 };
     const wt = c;                       // favour stronger colour
     e.n++; e.w += wt; e.r += d[i] * wt; e.g += d[i + 1] * wt; e.b += d[i + 2] * wt;
     bins.set(hue, e);
   }
   const hex = v => Math.round(v).toString(16).padStart(2, '0');
-  const cands = [...bins.values()].filter(e => e.n > 8).sort((a, b) => b.w - a.w)
+  const cands = [...bins.values()].filter(e => e.n > 6).sort((a, b) => b.w - a.w)
     .map(e => {   // darken toward the template's depth so white labels stay readable
       let r = e.r / e.w, g = e.g / e.w, b = e.b / e.w;
       const L = (Math.max(r, g, b) + Math.min(r, g, b)) / 2 / 255, k = L > maxL ? maxL / L : 1;
@@ -271,11 +271,26 @@ function bandColors(cv, maxL = 0.3, n = 4, avoid = []) {
       if (taken.every(t => hueGap(t, h) >= gap)) { out.push(c); taken.push(h); }
     }
   }
-  return out;
+  // "추천 더보기": the rest of the poster's colours, strongest first, near-duplicates dropped
+  const more = [];
+  for (const c of cands) {
+    if (more.length >= extra) break;
+    if ([...out, ...more, ...avoid].some(o => rgbGap(o, c) < 12)) continue;
+    more.push(c);
+  }
+  return { top: out, more };
+}
+const swBtns = (list, cur, k = '') => list.map(c =>
+  `<button type="button" style="background:#${c}" data-c="${c}"${k ? ` data-k="${k}"` : ''} aria-label="추천 색 #${c}" aria-pressed="${c === cur}"></button>`).join('');
+function renderMore(id, list, cur, k) {
+  $(id + 'Btn').hidden = !list.length;
+  $(id).innerHTML = swBtns(list, cur, k);
+  if (!list.length) $(id).hidden = true;
+  $(id + 'Btn').textContent = $(id).hidden ? `추천 더보기 (${list.length})` : '추천 접기';
 }
 function renderSwatches() {
-  $('swatches').innerHTML = S.swatches.map(c =>
-    `<button type="button" style="background:#${c}" data-c="${c}" aria-label="추천 색 #${c}" aria-pressed="${c === S.band}"></button>`).join('');
+  $('swatches').innerHTML = swBtns(S.swatches, S.band);
+  renderMore('bandMore', S.swMore, S.band);
   $('recLbl').textContent = S.swatches.length ? '포스터 추천 색' : (S.poster ? '추천할 만한 색을 찾지 못했어요. 직접 골라 주세요' : '포스터를 올리면 어울리는 색을 추천해요');
   $('band').value = '#' + S.band.toLowerCase();
   $('bandDot').style.background = '#' + S.band;
@@ -288,6 +303,7 @@ function renderLineFields() {
     const recs = [LINE_DEF[k], ...S.lineRec.filter(c => c !== LINE_DEF[k])].slice(0, 4);
     $(k + 'Sw').innerHTML = recs.map((c, i) =>
       `<button type="button" style="background:#${c}" data-k="${k}" data-c="${c}" aria-label="${i ? '추천 색' : '기본 색'} #${c}" aria-pressed="${c === S[k]}"></button>`).join('');
+    renderMore(k + 'More', S.lineMore, S[k], k);
     $(k + 'Dot').style.background = '#' + S[k];
     $(k + 'Pick').value = '#' + S[k].toLowerCase();
     if (document.activeElement !== $(k + 'Hex')) $(k + 'Hex').value = '#' + S[k];
@@ -437,8 +453,12 @@ async function make() {
   $('addInput').addEventListener('change', () => { if (/\(.+\)$/.test($('addInput').value)) addChar(); });
   $('teller').addEventListener('change', e => setTeller(e.target.value));
   $('sigTone').addEventListener('change', async e => { S.tone = e.target.value; await pickSig(); draw(); });
-  $('swatches').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; S.band = b.dataset.c; renderSwatches(); draw(); });
+  for (const id of ['swatches', 'bandMore']) $(id).addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; S.band = b.dataset.c; renderSwatches(); draw(); });
+  for (const id of ['bandMore', 'hlineMore']) $(id + 'Btn').addEventListener('click', () => {
+    $(id).hidden = !$(id).hidden; id === 'bandMore' ? renderSwatches() : renderLineFields();
+  });
   for (const k of ['hline']) {
+    $(k + 'More').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; S[k] = b.dataset.c; renderLineFields(); draw(); });
     $(k + 'Sw').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; S[k] = b.dataset.c; renderLineFields(); draw(); });
     $(k + 'Pick').addEventListener('input', e => { S[k] = e.target.value.slice(1).toUpperCase(); renderLineFields(); draw(); });
     $(k + 'Hex').addEventListener('input', e => { const m = e.target.value.trim().match(/^#?([0-9a-f]{6})$/i); if (m) { S[k] = m[1].toUpperCase(); renderLineFields(); draw(); } });
