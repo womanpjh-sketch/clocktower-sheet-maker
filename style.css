@@ -92,7 +92,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .how ul{padding-left:18px;margin:6px 0}
 .note{margin:20px 0 0;color:var(--muted);font-size:15px;max-width:70ch}
 .foot{padding-top:20px}
-.btns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:600px){.btns{grid-template-columns:minmax(0,1fr)}}
 .primary.alt{background:var(--ink)}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
 .check input{width:22px;height:22px;accent-color:var(--wine)}

@@ -1,6 +1,6 @@
-import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211633';
-import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211633';
-import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211633';
+import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211635';
+import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211635';
+import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211635';
 
 const $ = id => document.getElementById(id);
 const SIGS = {
@@ -323,7 +323,7 @@ function check() {
   if (!S.title) miss.push('제목 이미지');
   if (!S.poster) miss.push('포스터');
   if (!S.teller) miss.push('텔러');
-  $('makeBtn').disabled = $('pdfBtn').disabled = !!miss.length;
+  $('makeBtn').disabled = $('pdfBtn').disabled = $('jpgBtn').disabled = !!miss.length;
   if (miss.length) setStatus($('makeStatus'), `${miss.join(', ')}을(를) 정하면 만들 수 있어요.`);
   else if (!layout(toCols(S.list)).warnings.length) setStatus($('makeStatus'), '준비됐어요.');
 }
@@ -334,23 +334,27 @@ function save(data, filename, type) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-async function makePdf() {
-  const btn = $('pdfBtn'), st = $('makeStatus');
-  btn.disabled = true; setStatus(st, 'PDF 만드는 중…');
+async function sheetJpeg() {
+  await Promise.all([loadFonts(), ensureIcons()]);
+  const cv = document.createElement('canvas');
+  cv.width = 2067; cv.height = Math.round(2067 * SLIDE.h / SLIDE.w);   // A4 at 250 dpi
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  renderSheet(g, cv.width / SLIDE.w, sheetData());
+  return { cv, jpg: await bytes(await toBlob(cv, 'image/jpeg', 0.92)) };
+}
+async function makeImage(kind) {
+  const btn = $(kind === 'pdf' ? 'pdfBtn' : 'jpgBtn'), st = $('makeStatus');
+  btn.disabled = true; setStatus(st, `${kind.toUpperCase()} 만드는 중…`);
   try {
-    await Promise.all([loadFonts(), ensureIcons()]);
-    const cv = document.createElement('canvas');
-    cv.width = 2067; cv.height = Math.round(2067 * SLIDE.h / SLIDE.w);   // A4 at 250 dpi
-    const g = cv.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
-    renderSheet(g, cv.width / SLIDE.w, sheetData());
-    const jpg = await bytes(await toBlob(cv, 'image/jpeg', 0.92));
+    const { cv, jpg } = await sheetJpeg();
     const name = baseName();
-    save(jpegToPdf(jpg, cv.width, cv.height), `${name}_캐릭터 시트.pdf`, 'application/pdf');
-    setStatus(st, `「${name}_캐릭터 시트.pdf」를 내려받았어요.`);
+    if (kind === 'pdf') save(jpegToPdf(jpg, cv.width, cv.height), `${name}_캐릭터 시트.pdf`, 'application/pdf');
+    else save(jpg, `${name}_캐릭터 시트.jpg`, 'image/jpeg');
+    setStatus(st, `「${name}_캐릭터 시트.${kind}」를 내려받았어요.`);
   } catch (e) {
     console.error(e);
-    setStatus(st, 'PDF를 만드는 중 문제가 생겼어요: ' + e.message, true);
+    setStatus(st, `${kind.toUpperCase()}를 만드는 중 문제가 생겼어요: ` + e.message, true);
   }
   btn.disabled = false;
 }
@@ -412,6 +416,7 @@ async function make() {
   mm('sigY', 'sigYV', v => { S.sigDy = v; });
   slider('markSize', 'markSizeV', v => { S.markScale = v / 100; });
   $('makeBtn').addEventListener('click', make);
-  $('pdfBtn').addEventListener('click', makePdf);
+  $('pdfBtn').addEventListener('click', () => makeImage('pdf'));
+  $('jpgBtn').addEventListener('click', () => makeImage('jpg'));
   boot();
 }
