@@ -14,7 +14,7 @@ const EMU = 595 / 7559675;            // preview scale
 const S = {
   chars: [], index: null, list: [],   // list: [{c, col, order, fuzzy}]
   title: null, poster: null, sig: null,
-  teller: '', tone: 'auto', band: '352B53', swatches: [],
+  teller: '', tone: 'auto', djinn: false, band: '352B53', swatches: [],
 };
 const imgCache = new Map();
 
@@ -80,6 +80,7 @@ async function onScript(file) {
       r = fromPdf(await readPdf(new Uint8Array(await file.arrayBuffer())), S.index);
     }
     S.list = r.found;
+    S.djinn = !!r.djinn; $('djinn').checked = S.djinn;
     const counts = TEAMS.map(t => S.list.filter(e => e.c.team === t).length);
     const name = r.meta.name || file.name.replace(/\.[^.]+$/, '');
     $('fileName').value = name;
@@ -258,7 +259,7 @@ async function loadTemplateImages() {
 function sheetData() {
   return {
     L: layout(toCols(S.list)), band: S.band, poster: S.poster?.cv,
-    title: S.title, sig: S.sig, icon: n => icons.get(n), ...tplImgs,
+    title: S.title, sig: S.sig, icon: n => icons.get(n), ...tplImgs, djinn: S.djinn,
   };
 }
 let drawQueued = false;
@@ -320,7 +321,7 @@ async function make() {
     const { data, warnings } = await buildPptx({
       JSZip: window.JSZip, template: tpl, cols: toCols(S.list),
       icon: async n => new Uint8Array(await (await fetch('data/icons/' + encodeURIComponent(n))).arrayBuffer()),
-      bg: S.poster.data, title: S.title, sig: S.sig, band: S.band,
+      bg: S.poster.data, title: S.title, sig: S.sig, band: S.band, djinn: S.djinn,
     });
     const name = baseName();
     save(data, `${name}_캐릭터 시트.pptx`, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
@@ -357,6 +358,7 @@ async function make() {
     if (m) { S.band = m[1].toUpperCase(); renderSwatches(); draw(); }
   });
   $('bandHex').addEventListener('blur', () => { $('bandHex').value = '#' + S.band; });
+  $('djinn').addEventListener('change', e => { S.djinn = e.target.checked; draw(); });
   $('makeBtn').addEventListener('click', make);
   $('pdfBtn').addEventListener('click', makePdf);
   boot();

@@ -193,12 +193,12 @@ export function renderSheet(g, k, d) {
   g.clearRect(0, 0, W, H);
   if (d.poster) g.drawImage(d.poster, 0, 0, W, H); else { g.fillStyle = '#3a2a2c'; g.fillRect(0, 0, W, H); }
   g.fillStyle = 'rgba(255,255,255,.41)'; g.fillRect(X(-6351), 0, X(7566026), X(1356746));
-  g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(X(-66027), X(1100000), X(7892717), X(9193193));
+  g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(X(-66027), X(d.L.top), X(7892717), X(10293193 - d.L.top));
   if (d.title) {
     const b = d.title.box, s = Math.min(5000000 / b.w, 860556 / b.h), w = b.w * s, h = b.h * s;
     g.drawImage(d.title.img, b.x, b.y, b.w, b.h, X(3779837 - w / 2), X(550000 - h / 2), X(w), X(h));
   }
-  if (d.lamp) g.drawImage(d.lamp, X(6966623), X(-113571), X(631369), X(631369));
+  if (d.lamp && d.djinn) g.drawImage(d.lamp, X(6966623), X(-113571), X(631369), X(631369));
   if (d.sig) {
     const s = Math.min(1100000 / d.sig.w, 380000 / d.sig.h), w = d.sig.w * s, h = d.sig.h * s;
     g.drawImage(d.sig.img, X(7470000 - w), X(790000 - h / 2), X(w), X(h));

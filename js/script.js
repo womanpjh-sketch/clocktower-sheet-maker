@@ -28,17 +28,18 @@ export function fromJson(text, index) {
   let data = JSON.parse(text);
   if (!Array.isArray(data)) data = data.characters || data.roles || [];
   const found = [], missing = [];
-  let meta = {};
+  let meta = {}, djinn = false;
   for (const e of data) {
     const o = typeof e === 'string' ? { id: e } : e || {};
     if (o.id === '_meta') { meta = o; continue; }
+    if (normEn(String(o.id || '')) === 'djinn' || o.jinxes) { djinn = true; if (normEn(String(o.id || '')) === 'djinn') continue; }
     const keys = [o.id, o.name].filter(Boolean).flatMap(v => [normEn(String(v)), normKo(String(v))]);
     // some exports prefix ids, e.g. "tb_washerwoman"
     const c = keys.map(k => index.get(k) || index.get(k.replace(/^[a-z]{2,3}(?=[a-z]{3,})/, ''))).find(Boolean);
     if (c) { if (!found.some(f => f.c === c)) found.push({ c, col: null, order: found.length }); }
     else if (o.id || o.name) missing.push(String(o.name || o.id));
   }
-  return { meta: { name: meta.name || '', author: meta.author || '' }, found, missing };
+  return { meta: { name: meta.name || '', author: meta.author || '' }, found, missing, djinn };
 }
 
 /**
@@ -48,7 +49,7 @@ export function fromJson(text, index) {
  */
 export function fromPdf(pages, index) {
   const found = [], seen = new Set();
-  let title = '', author = '';
+  let title = '', author = '', djinn = false;
   pages.forEach((pg, pi) => {
     const items = pg.items.filter(i => i.str.trim());
     // lines: same baseline, horizontally close
@@ -65,6 +66,7 @@ export function fromPdf(pages, index) {
     }
     for (const ln of lines) {
       const cands = [normKo(ln.str), normEn(ln.str)];
+      if (cands[1] === 'djinn' || cands[0] === '진' || cands[0] === '지니') djinn = true;   // jinx box header
       let c = cands.map(k => k && index.get(k)).find(Boolean);
       let fuzzy = false;
       if (!c && /^[가-힣]{4,9}$/.test(cands[0])) {   // official names that differ by one letter
@@ -91,7 +93,7 @@ export function fromPdf(pages, index) {
   const m = title.match(/^(.*?)\s*(?:\bby|지은이)\s+(.+)$/i);
   return {
     meta: m ? { name: m[1].trim(), author: m[2].trim() } : { name: title, author },
-    found: found.map((e, i) => ({ c: e.c, col: e.col, order: i, fuzzy: e.fuzzy })), missing: [],
+    found: found.map((e, i) => ({ c: e.c, col: e.col, order: i, fuzzy: e.fuzzy })), missing: [], djinn,
   };
 }
 

@@ -9,71 +9,78 @@ const G = {
   top: 1100000, bottom: 10293192,          // white panel
   descX: [1922379, 5536339],               // 설명 box x, left/right column
   iconCx: [708346, 4322306],               // icon centre x
-  rowPad: 15000, secPad: 50000, secMin: 1480000,
   band: { townsfolk: 16, outsider: 199, minion: 215, demon: 219 },   // band rect ids
   hline: { outsider: 47, minion: 220, demon: 222 },                  // line at top of section
   vline: { townsfolk: 56, outsider: 304, minion: 258, demon: 259 },  // centre divider
   title: { id: 9, cx: 3779837, cy: 550000, maxW: 5000000, maxH: 860556 },
+  djinn: 7,
   sig: { id: 20, right: 7470000, cy: 790000, maxW: 1100000, maxH: 380000 },
 };
 
 const int = Math.round;
 
 // cols: { townsfolk: [[left chars...],[right chars...]], ... }
+// Fitting, from roomiest to tightest (the hand-made sheets used all of these):
+// 1) rows shared by both columns, padding, 1,480k minimum per section; 2) no minimum;
+// 3) less padding; 4) panel starts higher (957,835, as in 「거짓말에도 사정이 있다」);
+// 5) each column spaced on its own; 6) rows overlap a little (text boxes keep inner margins).
+const STEPS = [
+  { top: 1100000, min: 1480000, pad: 15000, sec: 50000, indep: false },
+  { top: 1100000, min: 0, pad: 15000, sec: 50000, indep: false },
+  { top: 1100000, min: 0, pad: 0, sec: 20000, indep: false },
+  { top: 957835, min: 0, pad: 0, sec: 20000, indep: false },
+  { top: 957835, min: 0, pad: 0, sec: 20000, indep: true },
+];
 export function layout(cols) {
-  const secs = [];
-  for (const t of TEAMS) {
-    const [L, R] = cols[t] || [[], []];
-    const n = Math.max(L.length, R.length);
-    if (!n) continue;
-    const rows = [];
-    for (let i = 0; i < n; i++) {
-      const h = Math.max(L[i]?.h || 0, R[i]?.h || 0) + G.rowPad;
-      rows.push({ h, l: L[i], r: R[i] });
-    }
-    const content = rows.reduce((s, r) => s + r.h, 0) + 2 * G.secPad;
-    secs.push({ team: t, rows, content });
+  const secs = TEAMS.map(t => ({ team: t, c: cols[t] || [[], []] })).filter(s => s.c[0].length || s.c[1].length);
+  const colSum = (col, st, q = 1) => col.reduce((a, c) => a + c.h * q + st.pad, 0);
+  const sharedRows = (s, st, q = 1) => Array.from({ length: Math.max(s.c[0].length, s.c[1].length) },
+    (_, i) => Math.max(s.c[0][i]?.h || 0, s.c[1][i]?.h || 0) * q + st.pad);
+  const content = (s, st, q = 1) => (st.indep ? Math.max(colSum(s.c[0], st, q), colSum(s.c[1], st, q))
+    : sharedRows(s, st, q).reduce((a, b) => a + b, 0)) + 2 * st.sec;
+  const need = (st, q = 1) => secs.reduce((a, s) => a + Math.max(content(s, st, q), st.min), 0);
+  const st = STEPS.find(t => need(t) <= G.bottom - t.top) || STEPS[STEPS.length - 1];
+  const avail = G.bottom - st.top, warnings = [];
+  let q = 1;
+  if (need(st) > avail) {           // shrink row heights (not the text) until it fits
+    const fixed = need(st, 0);
+    q = (avail - fixed) / (need(st) - fixed);
+    if (q < 0.86) warnings.push(`캐릭터가 많아 줄 간격을 ${Math.round((1 - q) * 100)}% 줄였어요. 글이 겹치지 않는지 꼭 확인해 주세요.`);
   }
-  const avail = G.bottom - G.top;
-  const warnings = [];
-  let min = G.secMin;
-  let total = secs.reduce((s, x) => s + Math.max(x.content, min), 0);
-  if (total > avail) {           // too tall: drop the minimum section height
-    min = 0;
-    total = secs.reduce((s, x) => s + x.content, 0);
-  }
-  if (total > avail) warnings.push(`캐릭터가 많아 시트 아래로 약 ${((total - avail) / 360000).toFixed(1)}cm 넘칩니다. 캐릭터 수를 줄여 주세요.`);
-  const nrows = secs.reduce((s, x) => s + x.rows.length, 0);
-  const extra = Math.max(0, avail - total);
-  // each section: floor it at min by spreading over its rows, then spread the extra evenly over all rows
-  for (const s of secs) {
-    const floor = Math.max(0, min - s.content) / s.rows.length;
-    for (const r of s.rows) r.h += floor + extra / nrows;
-  }
-  let y = G.top;
+  const heights = secs.map(s => Math.max(content(s, st, q), st.min));
+  const extra = Math.max(0, avail - heights.reduce((a, b) => a + b, 0));
+  const totalRows = secs.reduce((a, s) => a + (st.indep ? Math.max(s.c[0].length, s.c[1].length) : sharedRows(s, st).length), 0);
   const out = [];
-  for (const s of secs) {
-    s.y = int(y);
-    let ry = y + G.secPad;
-    for (const r of s.rows) {
-      const mid = ry + r.h / 2;
-      [r.l, r.r].forEach((c, col) => {
-        if (!c) return;
-        const gy = int(mid - c.h / 2);
-        out.push({
-          c, col, team: s.team,
-          gx: G.descX[col] - c.descDx, gy,
-          ix: int(G.iconCx[col] - c.iw / 2), iy: int(mid + c.iconDy - c.ih / 2),
-        });
+  let y = st.top;
+  secs.forEach((s, si) => {
+    const nr = st.indep ? Math.max(s.c[0].length, s.c[1].length) : sharedRows(s, st).length;
+    const H = heights[si] + extra * nr / totalRows;
+    s.y = Math.round(y);
+    const place = (c, col, mid) => out.push({
+      c, col, team: s.team, gx: G.descX[col] - c.descDx, gy: int(mid - c.h / 2),
+      ix: int(G.iconCx[col] - c.iw / 2), iy: int(mid + c.iconDy - c.ih / 2),
+    });
+    if (st.indep) {
+      for (const col of [0, 1]) {
+        const list = s.c[col]; if (!list.length) continue;
+        const add = (H - 2 * st.sec - colSum(list, st, q)) / list.length;
+        let ry = y + st.sec;
+        for (const c of list) { const h = c.h * q + st.pad + add; place(c, col, ry + h / 2); ry += h; }
+      }
+    } else {
+      const rows = sharedRows(s, st, q), add = (H - 2 * st.sec - rows.reduce((a, b) => a + b, 0)) / rows.length;
+      let ry = y + st.sec;
+      rows.forEach((h0, i) => {
+        const h = h0 + add;
+        [s.c[0][i], s.c[1][i]].forEach((c, col) => c && place(c, col, ry + h / 2));
+        ry += h;
       });
-      ry += r.h;
     }
-    y = ry + G.secPad;
-    s.h = int(y) - s.y;
-  }
-  // last section ends exactly at the bottom
-  if (secs.length && !warnings.length) secs[secs.length - 1].h = G.bottom - secs[secs.length - 1].y;
-  return { secs, items: out, warnings };
+    y += H;
+    s.h = Math.round(y) - s.y;
+  });
+  if (secs.length) secs[secs.length - 1].h = G.bottom - secs[secs.length - 1].y;
+  return { secs, items: out, warnings, top: st.top };
 }
 
 // --- XML helpers (string based, the template is fixed) ---
@@ -137,6 +144,8 @@ export async function buildPptx(opts) {
     xml = editShape(xml, G.vline[t], e => setExt(setOff(e, 3955248, s.y + 40000), 0, s.h - 80000));
     if (G.hline[t]) xml = editShape(xml, G.hline[t], e => setOff(e, 171690, s.y));
   }
+  // white panel follows the top of the first section
+  xml = editShape(xml, 265, e => setExt(setOff(e, -66027, L.top), 7892717, G.bottom - L.top + 1));
   // the first visible section must not draw a line on its top edge
   const first = L.secs[0];
   if (first && G.hline[first.team]) xml = removeShape(xml, G.hline[first.team]);
@@ -160,6 +169,7 @@ export async function buildPptx(opts) {
     xml = removeShape(xml, G.sig.id);
   }
   if (opts.bg) zip.file('ppt/media/image1.png', opts.bg);
+  if (!opts.djinn) xml = removeShape(xml, G.djinn);   // the lamp mark: only for scripts with jinxes
 
   // characters
   let id = 4000, rid = 300, add = '';
