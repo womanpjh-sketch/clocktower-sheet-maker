@@ -6,7 +6,7 @@
 <title>시계탑 캐릭터 시트 만들기</title>
 <meta name="description" content="블러드 온 더 클락타워 스크립트(PDF·JSON)를 올리면 캐릭터 시트 PPTX를 만들어 주는 도구">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=202612220902">
+<link rel="stylesheet" href="style.css?v=202612221529">
 </head>
 <body>
 <header class="top">
@@ -104,6 +104,7 @@
           <div class="bandbox">
             <div class="cur"><span class="dot" id="bandDot"></span><input type="text" id="bandHex" value="#352B53" maxlength="7" aria-label="띠 색 코드" spellcheck="false"></div>
             <div class="rec"><span id="recLbl">포스터를 올리면 어울리는 색을 추천해요</span><div class="swatches" id="swatches"></div><button type="button" class="morebtn" id="bandMoreBtn" hidden>추천 더보기</button><div class="swatches more" id="bandMore" hidden></div></div>
+            <button type="button" class="dropper" data-k="band" disabled title="포스터를 먼저 올려 주세요"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M19.4 4.6a2.6 2.6 0 0 0-3.7 0l-2.3 2.3-1.1-1.1-1.4 1.4 1.1 1.1-7 7V19h3.7l7-7 1.1 1.1 1.4-1.4-1.1-1.1 2.3-2.3a2.6 2.6 0 0 0 0-3.7zM7.9 17H7v-.9l6.6-6.6.9.9z" fill="currentColor"/></svg><span>포스터에서 고르기</span></button>
             <label class="pick"><input type="color" id="band" value="#352b53"><span>직접 고르기</span></label>
           </div>
         </div>
@@ -112,6 +113,7 @@
           <div class="bandbox">
             <div class="cur"><span class="dot" id="hlineDot"></span><input type="text" id="hlineHex" value="#795A37" maxlength="7" aria-label="가로 구분선 색 코드" spellcheck="false"></div>
             <div class="rec"><span>유형과 유형 사이 가로줄 · 맨 앞이 기본 색</span><div class="swatches" id="hlineSw"></div><button type="button" class="morebtn" id="hlineMoreBtn" hidden>추천 더보기</button><div class="swatches more" id="hlineMore" hidden></div></div>
+            <button type="button" class="dropper" data-k="hline" disabled title="포스터를 먼저 올려 주세요"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M19.4 4.6a2.6 2.6 0 0 0-3.7 0l-2.3 2.3-1.1-1.1-1.4 1.4 1.1 1.1-7 7V19h3.7l7-7 1.1 1.1 1.4-1.4-1.1-1.1 2.3-2.3a2.6 2.6 0 0 0 0-3.7zM7.9 17H7v-.9l6.6-6.6.9.9z" fill="currentColor"/></svg><span>포스터에서 고르기</span></button>
             <label class="pick"><input type="color" id="hlinePick" value="#795a37"><span>직접 고르기</span></label>
           </div>
         </div>
@@ -217,7 +219,7 @@
             <dt>텔러</dt><dd>쌉티 · 졔졔 · 에도드 중에 고르면 서명이 자동으로 들어가요. 흰색·검은색 서명은 포스터 밝기에 맞춰 골라 줘요.</dd>
             <dt>서명 크기 · 위치</dt><dd>50~200% 크기, 위아래 1mm 단위로 조절해요.</dd>
             <dt>오른쪽 위 마크</dt><dd>지니(Djinn)나 다른 Fabled·Loric이 스크립트에 있을 때만 들어가요. <b>+ 마크 추가</b>로 넣고 <b>×</b>로 빼요.</dd>
-            <dt>유형 띠 색</dt><dd>포스터를 올리면 옆에 서로 다른 계열의 추천 색 4개가 떠요. 더 많은 색은 '추천 더보기'를 누르면 보여요. 누르거나, 색 코드를 쓰거나, 직접 골라요.</dd>
+            <dt>유형 띠 색</dt><dd>포스터를 올리면 옆에 서로 다른 계열의 추천 색 4개가 떠요. 더 많은 색은 '추천 더보기'를 누르면 보여요. 누르거나, 색 코드를 쓰거나, 직접 골라요. '포스터에서 고르기'를 누르면 포스터 그림에서 원하는 곳을 눌러 그 색을 바로 쓸 수 있어요.</dd>
             <dt>구분선 색</dt><dd>유형 사이 가로 구분선은 기본 색 그대로 두는 게 기본이에요. 바꾸고 싶으면 맨 앞 기본 색 옆의 포스터 추천 색을 누르거나, '추천 더보기'로 포스터에서 뽑은 색을 더 보거나, 직접 골라요. 세로 구분선은 늘 원래 색으로 들어가요.</dd>
           </dl>
         </div>
@@ -245,7 +247,12 @@
 </section>
 <footer class="wrap foot">캐릭터 문구와 아이콘은 「캐릭터 정리」 자료를 그대로 씁니다. Blood on the Clocktower © The Pandemonium Institute.</footer>
 
-<script src="vendor/jszip.min.js?v=202612220902"></script>
-<script type="module" src="js/app.js?v=202612220902"></script>
+<script src="vendor/jszip.min.js?v=202612221529"></script>
+<script type="module" src="js/app.js?v=202612221529"></script>
+<dialog id="dropDlg" aria-labelledby="dropTitle">
+  <div class="dd-head"><strong id="dropTitle">포스터에서 색 고르기</strong><span class="dd-cur"><span class="dot" id="dropDot"></span><code id="dropHex">#000000</code></span><button type="button" id="dropClose" aria-label="닫기">×</button></div>
+  <p class="hint">원하는 곳을 누르면 그 색이 바로 들어가요. 누른 자리 주변 작은 영역의 평균 색을 써요.</p>
+  <div class="dd-wrap"><canvas id="dropCv"></canvas><div id="dropLens" hidden></div></div>
+</dialog>
 </body>
 </html>

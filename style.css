@@ -137,3 +137,16 @@ select{font:inherit;font-size:16px;min-height:44px;border:1px solid #cdbfc0;bord
 @media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr);gap:2px}.opts dd{margin-bottom:8px}}
 .warn2{margin-top:10px!important;background:#fff8ee;border-left:4px solid #e0a050;border-radius:8px;padding:8px 12px;font-size:14.5px!important}
 .cols.one{grid-template-columns:minmax(0,1fr)}
+
+.dropper{display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:14px;cursor:pointer}
+.dropper:disabled{opacity:.45;cursor:not-allowed}
+#dropDlg{border:0;border-radius:14px;padding:14px;max-width:min(96vw,720px);background:var(--panel);color:var(--ink)}
+#dropDlg::backdrop{background:rgba(0,0,0,.6)}
+.dd-head{display:flex;align-items:center;gap:12px}
+.dd-head strong{flex:1}
+.dd-cur{display:flex;align-items:center;gap:6px}
+.dd-cur .dot{width:24px;height:24px}
+#dropClose{border:0;background:none;font-size:24px;line-height:1;cursor:pointer;color:var(--ink)}
+.dd-wrap{position:relative;display:flex;justify-content:center}
+#dropCv{max-width:100%;max-height:74vh;cursor:crosshair;border-radius:6px;touch-action:none}
+#dropLens{position:absolute;width:44px;height:44px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #000,0 2px 6px rgba(0,0,0,.5);pointer-events:none;transform:translate(-50%,-130%)}

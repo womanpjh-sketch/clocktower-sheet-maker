@@ -1,6 +1,6 @@
-import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612220902';
-import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612220902';
-import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612220902';
+import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612221529';
+import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612221529';
+import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612221529';
 
 const $ = id => document.getElementById(id);
 const SIGS = {
@@ -136,6 +136,47 @@ function renderMarks() {
   draw();
 }
 
+// ---------- eyedropper: pick a colour straight from the poster ----------
+let dropKey = null;
+function setColour(k, c) {
+  S[k] = c;
+  if (k === 'band') renderSwatches(); else renderLineFields();
+  draw();
+}
+function dropAt(e) {
+  const cv = $('dropCv'), r = cv.getBoundingClientRect();
+  const x = Math.round((e.clientX - r.left) / r.width * cv.width), y = Math.round((e.clientY - r.top) / r.height * cv.height);
+  const d = cv.getContext('2d').getImageData(Math.max(0, x - 2), Math.max(0, y - 2), 5, 5).data;
+  let rr = 0, gg = 0, bb = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) { rr += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; }
+  const hx = v => Math.round(v / n).toString(16).padStart(2, '0');
+  return { c: (hx(rr) + hx(gg) + hx(bb)).toUpperCase(), lx: e.clientX - r.left + cv.offsetLeft, ly: e.clientY - r.top + cv.offsetTop };
+}
+function openDropper(k) {
+  if (!S.poster) return;
+  dropKey = k;
+  const src = S.poster.cv, cv = $('dropCv'), sc = Math.min(1, 1400 / src.height);
+  cv.width = Math.round(src.width * sc); cv.height = Math.round(src.height * sc);
+  cv.getContext('2d', { willReadFrequently: true }).drawImage(src, 0, 0, cv.width, cv.height);
+  $('dropTitle').textContent = k === 'band' ? '포스터에서 유형 띠 색 고르기' : '포스터에서 가로 구분선 색 고르기';
+  $('dropDot').style.background = '#' + S[k]; $('dropHex').textContent = '#' + S[k];
+  $('dropLens').hidden = true;
+  $('dropDlg').showModal();
+}
+function initDropper() {
+  document.querySelectorAll('.dropper').forEach(b => b.addEventListener('click', () => openDropper(b.dataset.k)));
+  const cv = $('dropCv'), lens = $('dropLens');
+  cv.addEventListener('pointermove', e => {
+    const p = dropAt(e);
+    lens.hidden = false; lens.style.left = p.lx + 'px'; lens.style.top = p.ly + 'px'; lens.style.background = '#' + p.c;
+    $('dropDot').style.background = '#' + p.c; $('dropHex').textContent = '#' + p.c;
+  });
+  cv.addEventListener('pointerleave', () => { lens.hidden = true; $('dropDot').style.background = '#' + S[dropKey]; $('dropHex').textContent = '#' + S[dropKey]; });
+  cv.addEventListener('click', e => { setColour(dropKey, dropAt(e).c); $('dropDlg').close(); });
+  $('dropClose').addEventListener('click', () => $('dropDlg').close());
+  $('dropDlg').addEventListener('click', e => { if (e.target === $('dropDlg')) $('dropDlg').close(); });
+}
+
 // ---------- step 2: characters ----------
 function renderTeams() {
   const box = $('teams');
@@ -220,6 +261,7 @@ async function onPoster(file) {
   ({ top: S.lineRec, more: S.lineMore } = bandColors(cv, 0.42, 3, [LINE_DEF.hline]));
   S.band = S.swatches[0] || '352B53';
   renderSwatches(); renderLineFields();
+  document.querySelectorAll('.dropper').forEach(b => { b.disabled = false; b.title = ''; });
   const dz = $('dropPoster'); dz.classList.add('done'); showThumb(dz, img.src);
   await pickSig(); draw(); check();
 }
@@ -453,6 +495,7 @@ async function make() {
   $('addInput').addEventListener('change', () => { if (/\(.+\)$/.test($('addInput').value)) addChar(); });
   $('teller').addEventListener('change', e => setTeller(e.target.value));
   $('sigTone').addEventListener('change', async e => { S.tone = e.target.value; await pickSig(); draw(); });
+  initDropper();
   for (const id of ['swatches', 'bandMore']) $(id).addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; S.band = b.dataset.c; renderSwatches(); draw(); });
   for (const id of ['bandMore', 'hlineMore']) $(id + 'Btn').addEventListener('click', () => {
     $(id).hidden = !$(id).hidden; id === 'bandMore' ? renderSwatches() : renderLineFields();
