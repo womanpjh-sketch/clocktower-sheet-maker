@@ -1,6 +1,6 @@
-import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612211716';
-import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612211716';
-import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612211716';
+import { TEAMS, TEAM_KO, buildPptx, layout } from './engine.js?v=202612220902';
+import { renderSheet, loadFonts, jpegToPdf, SLIDE } from './render.js?v=202612220902';
+import { makeIndex, fromJson, fromPdf, toCols, autoCols, normKo, normEn } from './script.js?v=202612220902';
 
 const $ = id => document.getElementById(id);
 const SIGS = {
@@ -261,23 +261,23 @@ function bandColors(cv, maxL = 0.3, n = 4, avoid = [], extra = 12) {
       const L = (Math.max(r, g, b) + Math.min(r, g, b)) / 2 / 255, k = L > maxL ? maxL / L : 1;
       return (hex(r * k) + hex(g * k) + hex(b * k)).toUpperCase();
     });
-  const out = [], taken = avoid.map(hueOf);
   const rgbGap = (a, b) => Math.hypot(...[0, 2, 4].map(i => parseInt(a.substr(i, 2), 16) - parseInt(b.substr(i, 2), 16)));
-  for (const gap of [60, 40, 25, 12, 0]) {   // a single-colour poster still gets n picks, but never near-duplicates
-    for (const c of cands) {
-      if (out.length >= n) break;
-      if (out.includes(c) || [...out, ...avoid].some(o => rgbGap(o, c) < 20)) continue;
+  const taken = avoid.map(hueOf), used = [...avoid];
+  // greedy: take colours as far from everything already shown as the poster allows, widest hue gap first
+  const pick = (max, passes) => {
+    const got = [];
+    for (const [gap, minRgb] of passes) for (const c of cands) {
+      if (got.length >= max) return got;
+      if (used.some(o => rgbGap(o, c) < minRgb)) continue;
       const h = hueOf(c);
-      if (taken.every(t => hueGap(t, h) >= gap)) { out.push(c); taken.push(h); }
+      if (taken.every(t => hueGap(t, h) >= gap)) { got.push(c); used.push(c); taken.push(h); }
     }
-  }
-  // "추천 더보기": the rest of the poster's colours, strongest first, near-duplicates dropped
-  const more = [];
-  for (const c of cands) {
-    if (more.length >= extra) break;
-    if ([...out, ...more, ...avoid].some(o => rgbGap(o, c) < 12)) continue;
-    more.push(c);
-  }
+    return got;
+  };
+  const out = pick(n, [[60, 20], [40, 20], [25, 20], [12, 20], [0, 20]]);   // a single-colour poster still gets n picks
+  // "추천 더보기": more poster colours, still avoiding the families already shown; a same-hue colour only
+  // gets in when it is clearly lighter/darker/greyer than everything listed
+  const more = pick(extra, [[40, 20], [25, 20], [15, 22], [8, 28], [0, 34]]);
   return { top: out, more };
 }
 const swBtns = (list, cur, k = '') => list.map(c =>
